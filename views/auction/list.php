@@ -26,8 +26,11 @@
                 <td>
                     <?php if ($auction['status'] == 'active') { ?>
                         <a href="auction.php?id=<?php echo (int) $auction['id']; ?>">View auction</a>
+                    <?php } elseif ($auction['status'] == 'upcoming') { ?>
+                        <a href="auction.php?id=<?php echo (int) $auction['id']; ?>">View details</a>
+                        <br />Bidding opens at the scheduled start time.
                     <?php } else { ?>
-                        Bidding opens at the scheduled start time.
+                        Auction closed.
                     <?php } ?>
                 </td>
             </tr>
