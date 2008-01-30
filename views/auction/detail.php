@@ -32,11 +32,7 @@
                 <?php if ($item['current_bid_cents'] === null) { ?>
                     No bids
                 <?php } else { ?>
-                    R <?php
-                    $currentCents = (string) ((int) $item['current_bid_cents']);
-                    $currentCents = str_pad($currentCents, 3, '0', STR_PAD_LEFT);
-                    echo htmlspecialchars(substr($currentCents, 0, -2) . '.' . substr($currentCents, -2), ENT_QUOTES, 'UTF-8');
-                    ?>
+                    <?php echo htmlspecialchars(BidzMoney::formatZar($item['current_bid_cents']), ENT_QUOTES, 'UTF-8'); ?>
                 <?php } ?>
             </td>
             <td>
