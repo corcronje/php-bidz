@@ -1,0 +1,112 @@
+body {
+    margin: 0;
+    padding: 0;
+    background: #f4f1e8;
+    color: #292a24;
+    font: 13px Arial, Helvetica, sans-serif;
+}
+
+#page {
+    width: 900px;
+    margin: 20px auto;
+    background: #fff;
+    border: 1px solid #c8c3b4;
+}
+
+#masthead {
+    padding: 18px 24px;
+    background: #d79a2b;
+    border-bottom: 5px solid #466a3a;
+}
+
+#masthead h1 {
+    margin: 0;
+    font-size: 30px;
+}
+
+#masthead h1 a {
+    color: #20231c;
+    text-decoration: none;
+}
+
+#masthead p {
+    margin: 5px 0 0;
+}
+
+#navigation {
+    padding: 10px 24px;
+    background: #e8e5dc;
+    border-bottom: 1px solid #c8c3b4;
+}
+
+#navigation a {
+    margin-right: 20px;
+    color: #365b2d;
+    font-weight: bold;
+}
+
+#content {
+    min-height: 300px;
+    padding: 20px 24px;
+}
+
+#content h2 {
+    margin-top: 0;
+    color: #365b2d;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 7px;
+    border: 1px solid #c8c3b4;
+    text-align: left;
+    vertical-align: top;
+}
+
+th {
+    background: #e8e5dc;
+}
+
+label {
+    display: block;
+    margin: 10px 0 4px;
+    font-weight: bold;
+}
+
+input[type="text"], input[type="password"], input[type="submit"], textarea {
+    padding: 5px;
+    border: 1px solid #999;
+}
+
+textarea {
+    width: 95%;
+    height: 100px;
+}
+
+.message {
+    padding: 9px;
+    border: 1px solid #8a9e7c;
+    background: #eef3e9;
+}
+
+.error {
+    padding: 9px;
+    border: 1px solid #a34a3b;
+    background: #f8ece9;
+    color: #762d22;
+}
+
+#footer {
+    padding: 10px 24px;
+    background: #e8e5dc;
+    border-top: 1px solid #c8c3b4;
+    color: #555;
+}
+
+#footer p {
+    margin: 0;
+}
