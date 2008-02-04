@@ -1,0 +1,52 @@
+Account feature
+===============
+
+Entry points: register.php, login.php, logout.php (POST only), account.php,
+and terms.php. Registration does not send mail; it creates an active bidder
+and then asks them to sign in. Contact information is never shown on the
+account page.
+
+The shared includes/bootstrap.php must load classes/Database.php and
+Database::getConnection() must return a PDO connection to the application
+database. The users table must have the columns specified for the account
+feature, allow bcrypt's 60-character password_hash (which includes the salt
+and cost), and enforce a unique email index (including during concurrent
+registration). Email uniqueness follows the database collation. Registration
+requires first and last names, email, phone, address line 1, city and country;
+company, address line 2, region and postal code are optional. Validation byte
+limits are 100 for first_name, last_name, city, region and country; 190 for
+email, company and each address line; 50 for phone; and 30 for postal_code.
+terms_version must hold the version. The application supplies UTC timestamps;
+store these without timezone conversion. Database and service exceptions are
+logged server-side while public errors remain generic. Restrict access to
+server logs, which may contain database diagnostic details.
+
+PHP 5.2 needs PDO with the MySQL driver, the filter extension, Blowfish crypt
+support, and a readable /dev/urandom. Hashing and CSRF token creation fail
+closed if secure randomness or Blowfish is unavailable. BCrypt passwords are
+8 to 72 bytes. Session storage must be writable and session cookies must be
+enabled. Serve all pages over HTTPS; the secure cookie flag is set from the
+server's HTTPS variable. A TLS-terminating proxy must configure the web server
+to expose HTTPS correctly; forwarded request headers are not trusted. If a
+session has already been started, its cookie-only, HTTP-only, HTTPS secure
+and no-trans-SID settings must already satisfy these requirements.
+
+For protected pages, include includes/account_init.php before output and call
+Auth::requireLogin() or Auth::requireAdmin(). Both return the current user's
+id, first_name, last_name, role and is_blocked, redirect unauthenticated users to login.php,
+and reload status and role on each request. requireAdmin() returns HTTP 403
+for non-admins. Catch Exception and return an error rather than granting
+access if the database is unavailable; account_log_exception($context, $e)
+can log caught exceptions. For other role checks,
+account_require_role($accountModel, 'bidder') is also available.
+The default login redirect is relative to the protected page; nested protected
+pages must define ACCOUNT_LOGIN_URL to the application login URL before
+including includes/account_init.php.
+Escape displayed values with account_escape($value). For every state-changing
+form, include Csrf::getToken() in a hidden field and verify it using
+Csrf::validate($token) before processing; require POST. Sign-in regenerates
+the session ID and replaces its CSRF token.
+
+When the terms text in views/terms.php changes, update ACCOUNT_TERMS_VERSION in
+includes/account_helpers.php. The version and UTC acceptance time are stored
+on registration. PHPUnit 3-style tests are in tests/AccountTest.php.
