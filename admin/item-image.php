@@ -5,7 +5,7 @@ if (!$id) itemError('Image not found.', '404 Not Found');
 try {
     $manager = itemDb(); $image = $manager->image($id);
     if (!$image || $image['mime_type'] !== 'image/jpeg') itemError('Image not found.', '404 Not Found');
-    $path = ItemManager::imagePath($image['storage_path']);
+    $path = ItemManager::imagePath($image['storage_path'], false);
     $file = @fopen($path, 'rb');
     if (!$file) throw new ItemException('Image file is unavailable.');
     $stat = fstat($file);

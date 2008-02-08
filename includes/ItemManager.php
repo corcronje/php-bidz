@@ -1,6 +1,7 @@
 <?php
 /* Item administration and private JPEG storage. */
 class ItemException extends Exception {}
+class ItemConflictException extends ItemException {}
 
 class ItemManager
 {
@@ -98,13 +99,23 @@ class ItemManager
         return $dir;
     }
 
-    static function imagePath($name)
+    static function imagePath($name, $allowMissing = false)
+    {
+        return self::resolveImagePath(self::storageDir(), $name, $allowMissing);
+    }
+
+    static function resolveImagePath($dir, $name, $allowMissing)
     {
         if (!is_string($name) || !preg_match('/\A[0-9a-f]{40}\.jpg\z/', $name)) throw new ItemException('Invalid image metadata.');
-        $dir = self::storageDir();
         $path = $dir . DIRECTORY_SEPARATOR . $name;
+        clearstatcache();
+        if (is_link($path)) throw new ItemException('Invalid image file.');
+        if (!file_exists($path)) {
+            if ($allowMissing && is_readable($dir) && is_executable($dir)) return null;
+            throw new ItemException('Image file is unavailable.');
+        }
         $real = realpath($path);
-        if ($real === false || dirname($real) !== $dir || !is_file($real) || is_link($path)) throw new ItemException('Image file is unavailable.');
+        if ($real === false || dirname($real) !== $dir || !is_file($real)) throw new ItemException('Image file is unavailable.');
         return $real;
     }
 
@@ -161,7 +172,10 @@ class ItemManager
     {
         $failed = false;
         foreach ($names as $name) {
-            try { $path = self::imagePath($name); if (!@unlink($path)) $failed = true; }
+            try {
+                $path = self::imagePath($name, true);
+                if ($path !== null && !@unlink($path) && self::imagePath($name, true) !== null) $failed = true;
+            }
             catch (Exception $e) { $failed = true; }
         }
         if ($failed) throw new ItemException('Database operation completed, but an image file could not be removed from private storage.');
@@ -210,8 +224,11 @@ class ItemManager
         $this->db->beginTransaction();
         try {
             if (!$this->item($id, true)) throw new ItemException('Item not found.');
+            $q = $this->db->prepare('SELECT id FROM auction_items WHERE equipment_item_id = ? LIMIT 1 FOR UPDATE');
+            $q->execute(array($id));
+            if ($q->fetch(PDO::FETCH_ASSOC)) throw new ItemConflictException('Remove this item from its auction before deleting it.');
             $images = $this->images($id); $names = array();
-            foreach ($images as $image) { self::imagePath($image['storage_path']); $names[] = $image['storage_path']; }
+            foreach ($images as $image) { self::imagePath($image['storage_path'], true); $names[] = $image['storage_path']; }
             $q = $this->db->prepare('DELETE FROM equipment_images WHERE equipment_item_id = ?'); $q->execute(array($id));
             $q = $this->db->prepare('DELETE FROM equipment_items WHERE id = ?'); $q->execute(array($id));
             if (!$this->db->commit()) throw new ItemException('Could not delete item.');
@@ -230,7 +247,7 @@ class ItemManager
             if (!$this->item($itemId, true)) throw new ItemException('Item not found.');
             $image = $this->image($imageId);
             if (!$image || (int) $image['equipment_item_id'] != $itemId) throw new ItemException('Image not found.');
-            $oldName = $image['storage_path']; self::imagePath($oldName);
+            $oldName = $image['storage_path']; self::imagePath($oldName, true);
             if ($upload !== null) {
                 $newName = self::store($upload);
                 $q = $this->db->prepare('UPDATE equipment_images SET storage_path = ?, original_filename = ?, mime_type = ?, byte_size = ?, width = ?, height = ? WHERE id = ? AND equipment_item_id = ?');

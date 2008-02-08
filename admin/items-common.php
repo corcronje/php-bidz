@@ -14,6 +14,7 @@ function itemError($message, $status)
 }
 function itemException($e)
 {
+    if ($e instanceof ItemConflictException) itemError($e->getMessage(), '409 Conflict');
     if ($e instanceof ItemException) itemError($e->getMessage(), '500 Internal Server Error');
     error_log('Item administration failed: ' . $e->getMessage());
     itemError('The operation failed. No success was reported; please contact the administrator.', '500 Internal Server Error');
