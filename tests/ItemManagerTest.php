@@ -1,0 +1,116 @@
+<?php
+require_once dirname(__FILE__) . '/../includes/ItemManager.php';
+class ItemManagerConflictStatement
+{
+    var $parameters;
+    function execute($parameters) { $this->parameters = $parameters; }
+    function fetch($mode) { return array('id' => 1); }
+}
+class ItemManagerConflictDatabase
+{
+    var $query;
+    var $statement;
+    var $rolledBack = false;
+    function beginTransaction() {}
+    function prepare($sql) { $this->query = $sql; $this->statement = new ItemManagerConflictStatement(); return $this->statement; }
+    function rollBack() { $this->rolledBack = true; }
+}
+class ItemManagerConflictFixture extends ItemManager
+{
+    function item($id, $lock) { return array('id' => $id); }
+}
+class ItemManagerTest extends PHPUnit_Framework_TestCase
+{
+    function validFields()
+    {
+        return array('title' => ' Loader ', 'description' => 'Description', 'manufacturer' => 'Maker', 'model' => 'M1', 'serial_number' => '123', 'manufacture_year' => '2007');
+    }
+    function testFieldsRejectMissingTitleAndInvalidYear()
+    {
+        $input = $this->validFields(); $input['title'] = ' '; $input['manufacture_year'] = 'abc'; $errors = array();
+        ItemManager::validateFields($input, $errors);
+        $this->assertEquals(2, count($errors));
+    }
+    function testFieldsTrimAndAcceptOptionalYear()
+    {
+        $input = $this->validFields(); $input['manufacture_year'] = ''; $errors = array();
+        $fields = ItemManager::validateFields($input, $errors);
+        $this->assertEquals(array(), $errors); $this->assertEquals('Loader', $fields['title']);
+    }
+    function testFieldLimitsAcceptBoundariesAndRejectOverflow()
+    {
+        $input = $this->validFields();
+        $input['title'] = str_repeat("\xc3\xa9", 190);
+        $input['manufacturer'] = $input['model'] = $input['serial_number'] = str_repeat('a', 100);
+        $input['description'] = str_repeat('x', 65535);
+        $errors = array(); ItemManager::validateFields($input, $errors);
+        $this->assertEquals(array(), $errors);
+        $input['title'] .= 'a';
+        $input['manufacturer'] .= 'a'; $input['model'] .= 'a'; $input['serial_number'] .= 'a';
+        $input['description'] .= 'x';
+        $errors = array(); ItemManager::validateFields($input, $errors);
+        $this->assertEquals(5, count($errors));
+    }
+    function testInvalidUtf8IsRejected()
+    {
+        $input = $this->validFields(); $input['title'] = "\xff"; $errors = array();
+        ItemManager::validateFields($input, $errors);
+        $this->assertNotEquals(array(), $errors);
+    }
+    function testPostSizeUnitsAndUnlimited()
+    {
+        $this->assertFalse(ItemManager::postTooLarge('10485760', '10M'));
+        $this->assertTrue(ItemManager::postTooLarge('10485761', '10M'));
+        $this->assertFalse(ItemManager::postTooLarge('999999999', '0'));
+    }
+    function testUploadLimitAndOtherErrorsAreRejected()
+    {
+        $errors = array();
+        $this->assertFalse(ItemManager::validateUpload(array('error' => UPLOAD_ERR_INI_SIZE), $errors));
+        $this->assertFalse(ItemManager::validateUpload(array('error' => UPLOAD_ERR_PARTIAL), $errors));
+        $this->assertEquals(2, count($errors));
+    }
+    function testMissingImageAllowedOnlyForCleanup()
+    {
+        $dir = realpath(dirname(__FILE__));
+        $name = sha1(uniqid('', true)) . '.jpg';
+        $this->assertNull(ItemManager::resolveImagePath($dir, $name, true));
+        try {
+            ItemManager::resolveImagePath($dir, $name, false);
+            $this->fail('A missing image must not be streamed.');
+        } catch (ItemException $e) {}
+    }
+    function testCleanupRejectsInvalidNamesAndSymlinks()
+    {
+        $dir = realpath(dirname(__FILE__));
+        try {
+            ItemManager::resolveImagePath($dir, '../outside.jpg', true);
+            $this->fail('Path traversal must be rejected.');
+        } catch (ItemException $e) {}
+        $path = $dir . DIRECTORY_SEPARATOR . sha1(uniqid('', true)) . '.jpg';
+        if (!@symlink($dir . DIRECTORY_SEPARATOR . 'nonexistent-target', $path)) $this->markTestSkipped('Symlinks unavailable.');
+        $rejected = false;
+        try { ItemManager::resolveImagePath($dir, basename($path), true); }
+        catch (ItemException $e) { $rejected = true; }
+        unlink($path);
+        $this->assertTrue($rejected);
+        if (!@symlink(dirname($dir) . DIRECTORY_SEPARATOR . 'README.TXT', $path)) $this->markTestSkipped('Symlinks unavailable.');
+        $rejected = false;
+        try { ItemManager::resolveImagePath($dir, basename($path), true); }
+        catch (ItemException $e) { $rejected = true; }
+        unlink($path);
+        $this->assertTrue($rejected);
+    }
+    function testLinkedItemDeletionReportsConflictAndRollsBack()
+    {
+        $db = new ItemManagerConflictDatabase();
+        $manager = new ItemManagerConflictFixture($db);
+        $conflict = false;
+        try { $manager->deleteItem(42); }
+        catch (ItemConflictException $e) { $conflict = true; }
+        $this->assertTrue($conflict);
+        $this->assertTrue($db->rolledBack);
+        $this->assertEquals(array(42), $db->statement->parameters);
+        $this->assertTrue(strpos($db->query, 'auction_items') !== false);
+    }
+}
