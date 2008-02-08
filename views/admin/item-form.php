@@ -23,9 +23,9 @@ for ($i = 1; $i <= $slots; $i++) { ?><p><label for="image_<?php echo $i; ?>">Ima
 <form action="item-image-replace.php" method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf_token" value="<?php echo itemEscape($csrfToken); ?>" /><input type="hidden" name="item_id" value="<?php echo (int) $id; ?>" /><input type="hidden" name="image_id" value="<?php echo (int) $image['id']; ?>" />
 <p><label for="replace_<?php echo (int) $image['id']; ?>">Replacement JPEG</label> <input type="file" name="image" id="replace_<?php echo (int) $image['id']; ?>" /> <input type="submit" value="Replace image" /></p></form>
-<form action="item-image-delete.php" method="post"><input type="hidden" name="csrf_token" value="<?php echo itemEscape($csrfToken); ?>" /><input type="hidden" name="item_id" value="<?php echo (int) $id; ?>" /><input type="hidden" name="image_id" value="<?php echo (int) $image['id']; ?>" /><p><input type="submit" value="Delete image" /></p></form></div>
+<form action="item-image-delete.php" method="post" class="confirm-delete"><input type="hidden" name="csrf_token" value="<?php echo itemEscape($csrfToken); ?>" /><input type="hidden" name="item_id" value="<?php echo (int) $id; ?>" /><input type="hidden" name="image_id" value="<?php echo (int) $image['id']; ?>" /><p><input type="submit" value="Delete image" /></p></form></div>
 <?php } ?>
 <h2>Delete item</h2><p>This deletes the item and its images.</p>
-<form action="item-delete.php" method="post"><input type="hidden" name="csrf_token" value="<?php echo itemEscape($csrfToken); ?>" /><input type="hidden" name="item_id" value="<?php echo (int) $id; ?>" /><p><input type="submit" value="Delete item" /></p></form>
+<form action="item-delete.php" method="post" class="confirm-delete"><input type="hidden" name="csrf_token" value="<?php echo itemEscape($csrfToken); ?>" /><input type="hidden" name="item_id" value="<?php echo (int) $id; ?>" /><p><input type="submit" value="Delete item" /></p></form>
 <?php } ?>
 <?php require dirname(__FILE__) . '/footer.php'; ?>
