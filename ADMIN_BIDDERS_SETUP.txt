@@ -1,0 +1,35 @@
+Administrator bidder management
+===============================
+
+Apply the existing schema and configure the account database as described in
+ACCOUNT_SETUP.txt. As a trusted operator on the application host, run:
+
+    php scripts/provision_first_admin.php
+
+Enter first name, last name and email on standard input when prompted. Do not
+supply command-line arguments. The script generates a random password, stores
+only its bcrypt hash, and prints the password once on standard output after
+commit. Capture it securely and give it to the administrator through a secure
+channel; do not log the output. The current account feature has no password
+change/reset screen, so secure retention and an independent credential recovery
+process are required. The script refuses if any admin exists, even if blocked.
+It does not send mail. It must not be accessible to untrusted operators.
+
+The script assumes the existing MySQL InnoDB users table and unique email
+index, transaction support, and permission to use MySQL advisory locks.
+It uses a database-scoped advisory lock and a serializable locking read to
+serialize simultaneous invocations. Other administrator provisioning tools
+must also enforce the first-admin policy and coordinate with this lock; do not
+insert admins independently while provisioning. If the process loses output
+after commit, inspect the account and use a secure recovery procedure instead
+of rerunning the script. Existing account prerequisites, including secure
+randomness and HTTPS, still apply.
+
+Sign in as an active administrator and open Manage bidders on the account
+page, or visit admin_bidders.php. The list includes private contact details;
+only active administrators can access the pages. Edits use the same required
+fields and byte limits as registration. Email uniqueness follows the database
+collation and unique index. Blocking takes effect on the bidder's next request,
+when the account authentication helper reloads their status. Reinstatement
+allows them to sign in again; it does not restore a revoked session. Keep
+server logs and backups restricted as they may contain sensitive information.
