@@ -19,6 +19,18 @@ class ItemManagerConflictFixture extends ItemManager
 {
     function item($id, $lock) { return array('id' => $id); }
 }
+class ItemManagerPublicImageStatement
+{
+    var $parameters;
+    function execute($parameters) { $this->parameters = $parameters; }
+    function fetch($mode) { return false; }
+}
+class ItemManagerPublicImageDatabase
+{
+    var $query;
+    var $statement;
+    function prepare($sql) { $this->query = $sql; $this->statement = new ItemManagerPublicImageStatement(); return $this->statement; }
+}
 class ItemManagerTest extends PHPUnit_Framework_TestCase
 {
     function validFields()
@@ -112,5 +124,14 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $this->assertTrue($db->rolledBack);
         $this->assertEquals(array(42), $db->statement->parameters);
         $this->assertTrue(strpos($db->query, 'auction_items') !== false);
+    }
+    function testPublicImageQueryRequiresAnOpenAuctionAssociation()
+    {
+        $db = new ItemManagerPublicImageDatabase();
+        $manager = new ItemManager($db);
+        $this->assertFalse($manager->publicImage('17'));
+        $this->assertEquals(array('17'), $db->statement->parameters);
+        $this->assertTrue(strpos($db->query, "a.status <> 'closed'") !== false);
+        $this->assertTrue(strpos($db->query, 'JOIN auctions') !== false);
     }
 }
