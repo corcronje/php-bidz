@@ -33,6 +33,20 @@ class ItemManagerPublicImageDatabase
 }
 class ItemManagerTest extends PHPUnit_Framework_TestCase
 {
+    function testValidPublicImageIds()
+    {
+        foreach (array('1', '123456789', '4294967294', '4294967295') as $id) {
+            $this->assertTrue(ItemManager::validImageId($id));
+        }
+    }
+    function testInvalidPublicImageIds()
+    {
+        $ids = array('', '0', '01', '-1', '+1', ' 1', "1\n", '1.0', '1e2',
+            '4294967296', '9999999999', '10000000000', array('1'), null, 1, true);
+        foreach ($ids as $id) {
+            $this->assertFalse(ItemManager::validImageId($id));
+        }
+    }
     function validFields()
     {
         return array('title' => ' Loader ', 'description' => 'Description', 'manufacturer' => 'Maker', 'model' => 'M1', 'serial_number' => '123', 'manufacture_year' => '2007');

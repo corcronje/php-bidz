@@ -13,6 +13,12 @@ class ItemManager
     function ItemManager($db) { $this->db = $db; }
     function __construct($db) { $this->ItemManager($db); }
 
+    static function validImageId($id)
+    {
+        return is_string($id) && preg_match('/\A[1-9][0-9]{0,9}\z/', $id)
+            && (strlen($id) < 10 || strcmp($id, '4294967295') <= 0);
+    }
+
     static function validateFields($input, &$errors)
     {
         $fields = array('title' => '', 'description' => '', 'manufacturer' => '', 'model' => '', 'serial_number' => '', 'manufacture_year' => '');
