@@ -9,6 +9,8 @@ if (!isset($pageTitle)) {
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <title><?php echo htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8'); ?> - Bidz</title>
     <link rel="stylesheet" type="text/css" href="assets/css/site.css" />
+    <script type="text/javascript" src="assets/js/jquery-1.2.1.js"></script>
+    <script type="text/javascript" src="assets/js/site.js"></script>
 </head>
 <body>
 <div id="page">
