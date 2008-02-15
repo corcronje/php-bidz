@@ -1,0 +1,192 @@
+<?php
+require_once dirname(__FILE__) . '/../includes/account_helpers.php';
+require_once dirname(__FILE__) . '/../models/AdminBidder.php';
+require_once dirname(__FILE__) . '/../controllers/AdminBidderController.php';
+require_once dirname(__FILE__) . '/../models/AdminProvisioner.php';
+
+class AdminBidderTestModel
+{
+    var $bidder = true;
+    var $duplicate = false;
+    var $saved = false;
+    var $status = false;
+    function find($id) { return $this->bidder ? array('id' => $id) : false; }
+    function emailInUse($email, $id) { return $this->duplicate; }
+    function update($id, $data) { $this->saved = array($id, $data); }
+    function setBlocked($id, $blocked) { $this->status = array($id, $blocked); }
+    function findById($id) {
+        return array('id' => $id, 'role' => 'bidder',
+            'is_blocked' => $this->status === false ? 0 : $this->status[1]);
+    }
+}
+
+class AdminBidderTestStatement
+{
+    var $db;
+    var $sql;
+    function __construct($db, $sql) { $this->db = $db; $this->sql = $sql; }
+    function execute($values) { $this->db->calls[] = array($this->sql, $values); return true; }
+    function fetch($mode) { return $this->db->row; }
+    function fetchAll($mode) { return array(); }
+    function fetchColumn() { return strpos($this->sql, 'DATABASE()') !== false ? 'test' : 1; }
+}
+
+class AdminBidderTestDatabase
+{
+    var $calls = array();
+    var $row = false;
+    var $began = false;
+    var $committed = false;
+    var $rolledBack = false;
+    function prepare($sql) { return new AdminBidderTestStatement($this, $sql); }
+    function beginTransaction() { $this->began = true; return true; }
+    function commit() { $this->committed = true; return true; }
+    function rollBack() { $this->rolledBack = true; return true; }
+}
+
+class AdminBidderTest extends PHPUnit_Framework_TestCase
+{
+    function input()
+    {
+        return array('csrf' => 'token', 'first_name' => ' Alice ', 'last_name' => 'Bidder',
+            'email' => 'a@example.com', 'company' => 'Company', 'phone' => '555',
+            'address_line1' => 'Main', 'address_line2' => '', 'city' => 'City',
+            'region' => '', 'postal_code' => '', 'country' => 'Country');
+    }
+
+    function testSaveRequiresPostCsrfAndBidderAndRejectsDuplicateEmail()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        $model = new AdminBidderTestModel();
+        $controller = new AdminBidderController($model);
+        $input = $this->input();
+        $data = array();
+        $this->assertTrue(count($controller->save('GET', $input, '1', $data)) > 0);
+        $input['csrf'] = array('token');
+        $this->assertTrue(count($controller->save('POST', $input, '1', $data)) > 0);
+        $input['csrf'] = 'token';
+        $model->bidder = false;
+        $this->assertTrue(count($controller->save('POST', $input, '1', $data)) > 0);
+        $model->bidder = true;
+        $model->duplicate = true;
+        $this->assertTrue(count($controller->save('POST', $input, '1', $data)) > 0);
+        $this->assertFalse($model->saved);
+        $model->duplicate = false;
+        $this->assertEquals(array(), $controller->save('POST', $input, '1', $data));
+        $this->assertEquals('Alice', $model->saved[1]['first_name']);
+    }
+
+    function testValidationLimitsRequiredFieldsAndTypes()
+    {
+        $controller = new AdminBidderController(new AdminBidderTestModel());
+        $limits = array('first_name' => 100, 'last_name' => 100, 'company' => 190,
+            'phone' => 50, 'address_line1' => 190, 'address_line2' => 190,
+            'city' => 100, 'region' => 100, 'postal_code' => 30, 'country' => 100);
+        $data = array();
+        foreach ($limits as $field => $limit) {
+            $input = $this->input();
+            $input[$field] = str_repeat('x', $limit);
+            $this->assertEquals(array(), $controller->validate($input, $data));
+            $input[$field] .= 'x';
+            $this->assertTrue(count($controller->validate($input, $data)) > 0);
+        }
+        $input = $this->input();
+        $input['email'] = 'a@' . str_repeat('a', 63) . '.' . str_repeat('b', 63) . '.' . str_repeat('c', 56) . '.com';
+        $this->assertEquals(array(), $controller->validate($input, $data));
+        $input['email'] = 'a@' . str_repeat('a', 63) . '.' . str_repeat('b', 63) . '.' . str_repeat('c', 57) . '.com';
+        $this->assertTrue(count($controller->validate($input, $data)) > 0);
+        $input = $this->input();
+        $input['email'] = 'bad'; $input['city'] = ''; $input['company'] = array('bad');
+        $this->assertTrue(count($controller->validate($input, $data)) >= 3);
+    }
+
+    function testStatusRequiresValidPostAndAcceptsOnlyBlockOrReinstate()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        $model = new AdminBidderTestModel();
+        $controller = new AdminBidderController($model);
+        $input = array('csrf' => 'token', 'blocked' => '1');
+        $this->assertNotEquals('', $controller->changeStatus('GET', $input, '1'));
+        $input['csrf'] = 'wrong';
+        $this->assertNotEquals('', $controller->changeStatus('POST', $input, '1'));
+        $input['csrf'] = 'token'; $input['blocked'] = '2';
+        $this->assertNotEquals('', $controller->changeStatus('POST', $input, '1'));
+        $input['blocked'] = '1'; $model->bidder = false;
+        $this->assertNotEquals('', $controller->changeStatus('POST', $input, '1'));
+        $this->assertFalse($model->status);
+        $model->bidder = true;
+        $this->assertEquals('', $controller->changeStatus('POST', $input, '1'));
+        $this->assertEquals(array('1', 1), $model->status);
+        $input['blocked'] = '0';
+        $this->assertEquals('', $controller->changeStatus('POST', $input, '1'));
+        $this->assertEquals(array('1', 0), $model->status);
+    }
+
+    function testQueriesTargetBiddersAndNeverModifyRole()
+    {
+        $db = new AdminBidderTestDatabase();
+        $model = new AdminBidder($db);
+        $model->all(); $model->find('5');
+        $data = $this->input();
+        $model->update('5', $data); $model->setBlocked('5', 1);
+        foreach ($db->calls as $call) {
+            $this->assertContains('role = ?', $call[0]);
+            $this->assertEquals('bidder', $call[1][count($call[1]) - 1]);
+        }
+        $this->assertNotContains('SET role', $db->calls[2][0]);
+        $this->assertNotContains('SET role', $db->calls[3][0]);
+    }
+
+    function testBlockingRevokesAnExistingSessionOnNextLookup()
+    {
+        $_SESSION = array('account_csrf' => 'token', 'account_user_id' => 1);
+        $model = new AdminBidderTestModel();
+        $controller = new AdminBidderController($model);
+        $this->assertTrue(is_array(account_current_user($model)));
+        $this->assertEquals('', $controller->changeStatus('POST',
+            array('csrf' => 'token', 'blocked' => '1'), '1'));
+        $this->assertFalse(account_current_user($model));
+        $this->assertFalse(isset($_SESSION['account_user_id']));
+    }
+
+    function testListEscapesContactDetails()
+    {
+        $bidder = $this->input();
+        $bidder['id'] = '1';
+        $bidder['first_name'] = '<script>alert(1)</script>';
+        $bidder['email'] = '" onmouseover="bad';
+        $bidder['is_blocked'] = '0';
+        $bidders = array($bidder);
+        $csrf = 'token';
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin_bidders.php';
+        $html = ob_get_clean();
+        $this->assertNotContains('<script>', $html);
+        $this->assertContains('&lt;script&gt;', $html);
+        $this->assertContains('&quot; onmouseover=&quot;bad', $html);
+    }
+
+    function testProvisioningCommitsHashAndRefusesExistingAdmin()
+    {
+        $db = new AdminBidderTestDatabase();
+        $provisioner = new AdminProvisioner($db);
+        $password = $provisioner->createFirst('First', 'Last', 'admin@example.com');
+        $this->assertTrue($db->began);
+        $this->assertTrue($db->committed);
+        $insert = $db->calls[4];
+        $this->assertEquals('admin', $insert[1][0]);
+        $this->assertTrue(account_password_verify($password, $insert[1][3]));
+        $this->assertNotEquals($password, $insert[1][3]);
+        $db = new AdminBidderTestDatabase();
+        $db->row = array('id' => 1);
+        $provisioner = new AdminProvisioner($db);
+        try {
+            $provisioner->createFirst('First', 'Last', 'admin@example.com');
+            $this->fail('Existing admin must be refused');
+        } catch (Exception $e) {
+            $this->assertEquals('An administrator already exists.', $e->getMessage());
+            $this->assertTrue($db->rolledBack);
+            $this->assertFalse($db->committed);
+        }
+    }
+}
