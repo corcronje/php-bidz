@@ -162,6 +162,12 @@ class ItemManager
         $q->execute(array($id)); return $q->fetch(PDO::FETCH_ASSOC);
     }
 
+    function publicImage($id)
+    {
+        $q = $this->db->prepare("SELECT im.id, im.storage_path, im.mime_type, im.byte_size FROM equipment_images im WHERE im.id = ? AND EXISTS (SELECT 1 FROM auction_items ai JOIN auctions a ON a.id = ai.auction_id WHERE ai.equipment_item_id = im.equipment_item_id AND a.status <> 'closed')");
+        $q->execute(array($id)); return $q->fetch(PDO::FETCH_ASSOC);
+    }
+
     function all()
     {
         $q = $this->db->query('SELECT id, title, description FROM equipment_items ORDER BY id DESC');
