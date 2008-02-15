@@ -1,0 +1,28 @@
+Bidz third-party dependencies
+=============================
+
+jQuery 1.2.1
+------------
+
+The browser enhancement library is included at assets/js/jquery-1.2.1.js. Its
+upstream distribution header identifies jQuery 1.2.1 and dates the build
+2007-09-16. The upstream 1.2.1 release tag is commit
+456da2d4a805012003df3c1b173148368d3536f7, dated 2007-09-17. This predates
+the 2008-02-08 commit that adds the library here.
+
+The library is dual-licensed under the MIT License and GNU GPL version 2.
+Copies of both upstream licenses are in licenses/jquery-1.2.1-MIT.txt and
+licenses/jquery-1.2.1-GPL.txt.
+
+PHPUnit 3.2.0
+-------------
+
+The tests use the included PHPUnit 3.2.0 source at
+tests/vendor/phpunit-3.2.0. Its upstream release commit is
+fc16a5394cee38c66a6bb3ba17e501ff22b4f42b, dated 2007-11-19, before the
+2008-01-30 commit that vendors it. The upstream package metadata declares
+the BSD License and a PHP minimum of 5.1.4. The three-clause license is in
+licenses/PHPUnit-3.2.0-BSD.TXT.
+
+PHP 5.2 is the compatibility target. The legacy runtime is not installed on
+the development machine, so PHP 5.2 execution has not been verified.
