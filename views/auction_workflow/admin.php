@@ -1,0 +1,33 @@
+<h2>Manage auctions</h2>
+<p><a href="auctions.php">Public auctions</a> | <a href="admin_auctions.php">Create auction</a></p>
+<ul><?php foreach ($auctions as $entry) { ?><li><a href="admin_auctions.php?id=<?php echo (int)$entry['id']; ?>"><?php echo auction_h($entry['title']); ?></a></li><?php } ?></ul>
+<h3><?php echo $auction ? 'Edit auction' : 'Create auction'; ?></h3>
+<form action="admin_auctions.php" method="post">
+<input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" />
+<input type="hidden" name="action" value="save" />
+<?php if ($auction) { ?><input type="hidden" name="id" value="<?php echo (int)$auction['id']; ?>" /><?php } ?>
+<p><label for="title">Title</label> <input type="text" name="title" id="title" value="<?php echo auction_h($values['title']); ?>" /></p>
+<p><label for="description">Description</label> <textarea name="description" id="description"><?php echo auction_h($values['description']); ?></textarea></p>
+<p><label for="starts_at">Start (YYYY-MM-DD HH:MM[:SS], <?php echo auction_h(auction_timezone()); ?>)</label> <input type="text" name="starts_at" id="starts_at" value="<?php echo auction_h($values['starts_at']); ?>" /></p>
+<p><label for="status">Status</label> <select name="status" id="status"><?php foreach (array('scheduled', 'active', 'closed') as $status) { ?><option value="<?php echo $status; ?>"<?php if ($values['status'] == $status) { ?> selected="selected"<?php } ?>><?php echo ucfirst($status); ?></option><?php } ?></select></p>
+<p><input type="submit" value="Save auction" /></p></form>
+<?php if ($auction) { ?>
+<h3>Create lot</h3>
+<form action="admin_auctions.php" method="post">
+<input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="id" value="<?php echo (int)$id; ?>" /><input type="hidden" name="action" value="lot" />
+<p><label for="lot_number">Lot number</label> <input type="text" id="lot_number" name="lot_number" /></p>
+<p><label for="lot_title">Title</label> <input type="text" id="lot_title" name="lot_title" /></p>
+<p><label for="lot_description">Description</label> <textarea id="lot_description" name="lot_description"></textarea></p>
+<p><input type="submit" value="Create lot" /></p></form>
+<h3>Attach equipment</h3>
+<?php if (!count($lots) || !count($equipment)) { ?><p>Create a lot and an equipment item before attaching equipment.</p><?php } else { ?>
+<form action="admin_auctions.php" method="post">
+<input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="id" value="<?php echo (int)$id; ?>" /><input type="hidden" name="action" value="attach" />
+<p><label for="lot_id">Lot</label> <select id="lot_id" name="lot_id"><?php foreach ($lots as $lot) { ?><option value="<?php echo (int)$lot['id']; ?>"><?php echo auction_h($lot['lot_number'] . ': ' . $lot['title']); ?></option><?php } ?></select></p>
+<p><label for="equipment_id">Equipment</label> <select id="equipment_id" name="equipment_id"><?php foreach ($equipment as $item) { ?><option value="<?php echo (int)$item['id']; ?>"><?php echo auction_h($item['title']); ?> (#<?php echo (int)$item['id']; ?>)</option><?php } ?></select></p>
+<p><label for="reserve_zar">Reserve in rand (optional, e.g. 1250.00)</label> <input type="text" id="reserve_zar" name="reserve_zar" value="<?php echo auction_h(auction_input($_POST, 'reserve_zar')); ?>" /></p>
+<p><label for="minimum_opening_zar">Minimum opening in rand (e.g. 100.00)</label> <input type="text" id="minimum_opening_zar" name="minimum_opening_zar" value="<?php echo auction_h(auction_input($_POST, 'minimum_opening_zar')); ?>" /></p>
+<p><input type="submit" value="Attach equipment" /></p></form><?php } ?>
+<h3>Current lots</h3>
+<?php foreach ($lots as $lot) { ?><p>Lot <?php echo auction_h($lot['lot_number']); ?>: <?php echo auction_h($lot['title']); ?></p><ul><?php foreach ($lot['items'] as $item) { ?><li><?php echo auction_h($item['title']); ?> (<?php echo auction_h($item['status']); ?>)</li><?php } ?></ul><?php } ?>
+<?php } ?>
