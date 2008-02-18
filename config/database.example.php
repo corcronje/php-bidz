@@ -5,5 +5,6 @@ return array(
     'port' => 3306,
     'database' => 'bidz',
     'username' => 'bidz',
-    'password' => ''
+    'password' => '',
+    'image_storage_dir' => '/var/lib/bidz/images'
 );

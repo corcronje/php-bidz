@@ -20,10 +20,11 @@ read/write privileges. Use a private database server; do not expose credentials
 or the local config to the web. The connection uses MySQL's three-byte utf8.
 
 Copy config/database.example.php to config/database.php and edit it, or set
-BIDZ_DB_HOST, BIDZ_DB_PORT, BIDZ_DB_NAME, BIDZ_DB_USER and BIDZ_DB_PASSWORD
-in the environment. The local file overrides environment values. Without
-either, defaults are 127.0.0.1:3306, database/user bidz and an empty password.
-The local file is ignored by Git; restrict its filesystem permissions.
+BIDZ_DB_HOST, BIDZ_DB_PORT, BIDZ_DB_NAME, BIDZ_DB_USER, BIDZ_DB_PASSWORD and
+BIDZ_IMAGE_STORAGE_DIR in the environment. Values in the local file override
+environment values. Without either, database defaults are 127.0.0.1:3306,
+database/user bidz and an empty password. The local file is ignored by Git;
+restrict its filesystem permissions.
 
 Run from the project directory:
 
@@ -32,6 +33,33 @@ Run from the project directory:
 Separate PHP entry points can require includes/bootstrap.php, then call
 Database::getConnection() for the shared PDO connection. Exceptions are enabled;
 callers must handle errors without exposing credentials or SQL to visitors.
+
+Private image storage
+---------------------
+
+Set image_storage_dir in config/database.php to an existing, writable directory
+outside the web document root. The example uses /var/lib/bidz/images; create it
+and grant write access only to the application account. Image names are
+generated and files are stored as private JPEGs; do not serve this directory
+directly. The application rejects storage paths inside the document root.
+
+Set upload_max_filesize to at least 10M, post_max_size above the total request
+limit you intend to allow (for five maximum-size images, use more than 50M),
+and max_file_uploads to at least five. The application enforces its per-image
+10 MB and five-image limits and rejects requests exceeding post_max_size.
+
+Application setup
+-----------------
+
+Set date.timezone in php.ini to the auction site's IANA timezone; the usual
+South African setting is Africa/Johannesburg. Auction start inputs and displays
+use that timezone, while database DATETIME values remain UTC.
+
+Run scripts/provision_first_admin.php from a trusted terminal after migrations.
+It creates only the first administrator, generates a one-time random password,
+and prints it once; capture the output securely. See ADMIN_BIDDERS_SETUP.txt
+and ACCOUNT_SETUP.txt for account, HTTPS, session, and recovery requirements.
+Installations must use HTTPS and keep application logs and backups restricted.
 
 Migrations and recovery
 -----------------------
@@ -61,4 +89,11 @@ belong to that auction item, while bids are its history. A NULL reserve means
 no reserve. The application must enforce role, blocked-state, terms, bidding,
 JPEG validation, queue claiming and retry rules. Foreign keys restrict deletion
 of referenced records. Queue deduplication applies to non-NULL keys; NULL allows
-independent messages. No mail worker or auction workflow is included.
+independent messages.
+
+The current source includes bidder accounts, administrator bidder management,
+equipment and private image management, public auction browsing, auction/lot
+management, and interest registration. Bidding, queued mail delivery, and
+auction reports are not yet included. See DEPENDENCIES.TXT for third-party
+licenses and release dates. PHP 5.2 is the compatibility target but is not
+available on the development machine, so runtime compatibility is unverified.
