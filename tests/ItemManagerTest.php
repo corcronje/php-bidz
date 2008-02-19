@@ -92,6 +92,34 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
             $this->fail('A missing image must not be streamed.');
         } catch (ItemException $e) {}
     }
+    function testStorageRejectsWebRootSymlinkAndAcceptsPrivatePaths()
+    {
+        $base = dirname(__FILE__) . DIRECTORY_SEPARATOR . 'storage-' . sha1(uniqid('', true));
+        mkdir($base);
+        mkdir($base . '/web');
+        mkdir($base . '/private');
+        $link = $base . '/web/images';
+        if (!@symlink($base . '/private', $link)) {
+            rmdir($base . '/private'); rmdir($base . '/web'); rmdir($base);
+            $this->markTestSkipped('Symlinks unavailable.');
+            return;
+        }
+        $root = $base . '/web';
+        $expected = realpath($base . '/private');
+        $absolute = ItemManager::resolveStorageDir($base . '/private', $root);
+        $cwd = getcwd();
+        chdir($base);
+        $relative = ItemManager::resolveStorageDir('private', 'web');
+        chdir($cwd);
+        $rejected = false;
+        try { ItemManager::resolveStorageDir($link, $root); }
+        catch (ItemException $e) { $rejected = true; }
+        unlink($link);
+        rmdir($base . '/private'); rmdir($root); rmdir($base);
+        $this->assertEquals($expected, $absolute);
+        $this->assertEquals($expected, $relative);
+        $this->assertTrue($rejected);
+    }
     function testCleanupRejectsInvalidNamesAndSymlinks()
     {
         $dir = realpath(dirname(__FILE__));
