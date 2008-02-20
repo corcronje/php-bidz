@@ -120,6 +120,48 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $this->assertEquals($expected, $relative);
         $this->assertTrue($rejected);
     }
+    function testStorageRejectsNestedSymlinkAncestor()
+    {
+        $base = dirname(__FILE__) . DIRECTORY_SEPARATOR . 'storage-' . sha1(uniqid('', true));
+        mkdir($base);
+        mkdir($base . '/web');
+        mkdir($base . '/web/nested');
+        mkdir($base . '/private');
+        mkdir($base . '/private/images');
+        $link = $base . '/web/nested/alias';
+        $privateLink = $base . '/private-alias';
+        if (!@symlink($base . '/private', $link)) {
+            rmdir($base . '/private/images'); rmdir($base . '/private');
+            rmdir($base . '/web/nested'); rmdir($base . '/web'); rmdir($base);
+            $this->markTestSkipped('Symlinks unavailable.');
+            return;
+        }
+        if (!@symlink($base . '/private', $privateLink)) {
+            unlink($link);
+            rmdir($base . '/private/images'); rmdir($base . '/private');
+            rmdir($base . '/web/nested'); rmdir($base . '/web'); rmdir($base);
+            $this->markTestSkipped('Symlinks unavailable.');
+            return;
+        }
+        $root = $base . '/web';
+        $expected = realpath($base . '/private/images');
+        $accepted = ItemManager::resolveStorageDir($privateLink . '/images', $root);
+        $absoluteRejected = false;
+        try { ItemManager::resolveStorageDir($link . '/images', $root); }
+        catch (ItemException $e) { $absoluteRejected = true; }
+        $cwd = getcwd();
+        chdir($base);
+        $relativeRejected = false;
+        try { ItemManager::resolveStorageDir('web/nested/alias/./images', 'web'); }
+        catch (ItemException $e) { $relativeRejected = true; }
+        chdir($cwd);
+        unlink($privateLink); unlink($link);
+        rmdir($base . '/private/images'); rmdir($base . '/private');
+        rmdir($base . '/web/nested'); rmdir($root); rmdir($base);
+        $this->assertEquals($expected, $accepted);
+        $this->assertTrue($absoluteRejected);
+        $this->assertTrue($relativeRejected);
+    }
     function testCleanupRejectsInvalidNamesAndSymlinks()
     {
         $dir = realpath(dirname(__FILE__));
