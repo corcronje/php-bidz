@@ -1,6 +1,50 @@
 <?php
 class BidzMoney
 {
+    public static function compareCents($left, $right)
+    {
+        $left = self::normalizeCents($left);
+        $right = self::normalizeCents($right);
+        if (strlen($left) != strlen($right)) {
+            return strlen($left) < strlen($right) ? -1 : 1;
+        }
+        return strcmp($left, $right);
+    }
+
+    public static function addCents($left, $right)
+    {
+        $left = self::normalizeCents($left);
+        $right = self::normalizeCents($right);
+        $i = strlen($left) - 1;
+        $j = strlen($right) - 1;
+        $carry = 0;
+        $sum = '';
+        while ($i >= 0 || $j >= 0 || $carry) {
+            $digit = $carry;
+            if ($i >= 0) { $digit += ord($left[$i--]) - 48; }
+            if ($j >= 0) { $digit += ord($right[$j--]) - 48; }
+            $sum = chr(48 + ($digit % 10)) . $sum;
+            $carry = $digit >= 10 ? 1 : 0;
+        }
+        self::assertIntegerRange($sum);
+        return $sum;
+    }
+
+    private static function normalizeCents($value)
+    {
+        if (!is_string($value) && !is_int($value)) {
+            throw new InvalidArgumentException('Invalid cents.');
+        }
+        $value = (string)$value;
+        if (!preg_match('/^[0-9]+$/D', $value)) {
+            throw new InvalidArgumentException('Invalid cents.');
+        }
+        $value = ltrim($value, '0');
+        if ($value === '') { $value = '0'; }
+        self::assertIntegerRange($value);
+        return $value;
+    }
+
     public static function parseZar($amount)
     {
         if (!is_string($amount)) {

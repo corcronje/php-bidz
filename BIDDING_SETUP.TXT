@@ -1,0 +1,37 @@
+Bidding and sales
+=================
+
+Apply migrations in order with scripts/migrate.php before using bidding. The
+002 migration assigns a R1.00 increment to pre-existing assignments, then
+removes the database default. Every new attachment requires an explicit positive
+rand increment. New attachments are open (active); existing pending assignments
+remain pending and may be opened from admin_bids.php. An item accepts bids only
+when active, its auction is not closed, and its UTC start has been reached.
+Scheduled auctions become available at their start; they do not automatically
+sell. The opening amount is the first minimum; subsequent bids must reach the
+highest bid plus the item's increment. If that sum exceeds unsigned BIGINT,
+no further bid can be stored.
+
+Recovery after a failed migration 002
+-------------------------------------
+
+MySQL DDL commits implicitly, and 002 is not idempotent after a partial
+failure. Stop all concurrent migration runners before investigating. Inspect
+schema_migrations and the effects of each ALTER in
+migrations/002_transactional_bidding.sql, including the added columns, indexes,
+foreign keys and removal of the increment default (for example, inspect
+SHOW CREATE TABLE for both auction_items and bids).
+
+Restore a verified backup, or manually undo all successful 002 changes before
+rerunning the original migration. Account for foreign-key dependencies when
+undoing changes. Never mark a partially applied migration as applied. See
+README.TXT, "Migrations and recovery", for the general recovery procedure.
+
+Administrators can inspect all items and bid histories at admin_bids.php,
+including unsold and bidless items. Accepting a current highest bid marks the
+item sold and queues the winner notification in the same transaction. An
+under-reserve bid requires a separate explicit confirmation; the accepted bid,
+UTC time, administrator and reserve-waiver flag are recorded. Review a new
+highest bid again if it changes while acceptance is being prepared. Acceptance
+is allowed after an auction closes; it is never performed automatically.
+Mail is queued only; this feature does not send email or supply a queue worker.

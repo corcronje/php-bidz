@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             if (!AuctionWorkflow::positiveId($lotId) || !AuctionWorkflow::positiveId($equipmentId)) {
                 throw new InvalidArgumentException('Select a lot and an equipment item.');
             }
-            $workflow->attachItem($id, $lotId, $equipmentId, auction_input($_POST, 'reserve_zar'), auction_input($_POST, 'minimum_opening_zar'));
+            $workflow->attachItem($id, $lotId, $equipmentId, auction_input($_POST, 'reserve_zar'), auction_input($_POST, 'minimum_opening_zar'), auction_input($_POST, 'increment_zar'));
             $savedId = $id;
         } else {
             throw new InvalidArgumentException('Invalid action.');

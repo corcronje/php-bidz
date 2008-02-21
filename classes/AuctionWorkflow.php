@@ -80,7 +80,7 @@ class AuctionWorkflow
     public function lots($id)
     {
         $lots = $this->query('SELECT id, lot_number, title, description FROM lots WHERE auction_id = ? ORDER BY lot_number, id', array($id))->fetchAll(PDO::FETCH_ASSOC);
-        $items = $this->query('SELECT ai.id, ai.lot_id, ai.status, ai.minimum_opening_cents, e.id AS equipment_id, e.title, e.description, e.manufacturer, e.model, e.manufacture_year FROM auction_items ai JOIN equipment_items e ON e.id = ai.equipment_item_id WHERE ai.auction_id = ? ORDER BY ai.id', array($id))->fetchAll(PDO::FETCH_ASSOC);
+        $items = $this->query('SELECT ai.id, ai.lot_id, ai.status, ai.minimum_opening_cents, ai.minimum_increment_cents, (SELECT b.amount_cents FROM bids b WHERE b.auction_item_id = ai.id ORDER BY b.amount_cents DESC, b.id ASC LIMIT 1) AS highest_cents, e.id AS equipment_id, e.title, e.description, e.manufacturer, e.model, e.manufacture_year FROM auction_items ai JOIN equipment_items e ON e.id = ai.equipment_item_id WHERE ai.auction_id = ? ORDER BY ai.id', array($id))->fetchAll(PDO::FETCH_ASSOC);
         $images = $this->query('SELECT im.id, im.equipment_item_id, im.original_filename, im.mime_type, im.byte_size, im.width, im.height, im.display_order FROM equipment_images im JOIN auction_items ai ON ai.equipment_item_id = im.equipment_item_id WHERE ai.auction_id = ? ORDER BY im.display_order, im.id', array($id))->fetchAll(PDO::FETCH_ASSOC);
         $byItem = array();
         foreach ($images as $image) { $byItem[$image['equipment_item_id']][] = $image; }
@@ -121,9 +121,13 @@ class AuctionWorkflow
         $this->query('INSERT INTO lots (auction_id, lot_number, title, description) VALUES (?, ?, ?, ?)', array($auctionId, $number, $title, $description));
     }
 
-    public function attachItem($auctionId, $lotId, $equipmentId, $reserve, $opening)
+    public function attachItem($auctionId, $lotId, $equipmentId, $reserve, $opening, $increment)
     {
-        $this->query('INSERT INTO auction_items (auction_id, lot_id, equipment_item_id, reserve_cents, minimum_opening_cents, status) VALUES (?, ?, ?, ?, ?, ?)', array($auctionId, $lotId, $equipmentId, self::zarToCents($reserve, true), self::zarToCents($opening, false), 'pending'));
+        $cents = self::zarToCents($increment, false);
+        if (BidzMoney::compareCents($cents, '0') <= 0) {
+            throw new InvalidArgumentException('The bid increment must be greater than zero.');
+        }
+        $this->query('INSERT INTO auction_items (auction_id, lot_id, equipment_item_id, reserve_cents, minimum_opening_cents, minimum_increment_cents, status) VALUES (?, ?, ?, ?, ?, ?, ?)', array($auctionId, $lotId, $equipmentId, self::zarToCents($reserve, true), self::zarToCents($opening, false), $cents, 'active'));
     }
 
     public function interest($auctionId, $bidderId)

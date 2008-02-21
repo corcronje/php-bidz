@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__FILE__) . '/includes/auction_init.php';
+require_once dirname(__FILE__) . '/classes/Bidding.php';
 try {
     // The account initializer otherwise handles connection failures itself.
     $connection = Database::getConnection();

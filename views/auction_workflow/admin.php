@@ -1,5 +1,5 @@
 <h2>Manage auctions</h2>
-<p><a href="auctions.php">Public auctions</a> | <a href="admin_auctions.php">Create auction</a></p>
+<p><a href="auctions.php">Public auctions</a> | <a href="admin_auctions.php">Create auction</a> | <a href="admin_bids.php">Bids and sales</a></p>
 <ul><?php foreach ($auctions as $entry) { ?><li><a href="admin_auctions.php?id=<?php echo (int)$entry['id']; ?>"><?php echo auction_h($entry['title']); ?></a></li><?php } ?></ul>
 <h3><?php echo $auction ? 'Edit auction' : 'Create auction'; ?></h3>
 <form action="admin_auctions.php" method="post">
@@ -27,6 +27,7 @@
 <p><label for="equipment_id">Equipment</label> <select id="equipment_id" name="equipment_id"><?php foreach ($equipment as $item) { ?><option value="<?php echo (int)$item['id']; ?>"><?php echo auction_h($item['title']); ?> (#<?php echo (int)$item['id']; ?>)</option><?php } ?></select></p>
 <p><label for="reserve_zar">Reserve in rand (optional, e.g. 1250.00)</label> <input type="text" id="reserve_zar" name="reserve_zar" value="<?php echo auction_h(auction_input($_POST, 'reserve_zar')); ?>" /></p>
 <p><label for="minimum_opening_zar">Minimum opening in rand (e.g. 100.00)</label> <input type="text" id="minimum_opening_zar" name="minimum_opening_zar" value="<?php echo auction_h(auction_input($_POST, 'minimum_opening_zar')); ?>" /></p>
+<p><label for="increment_zar">Required bid increment in rand (e.g. 1.00)</label> <input type="text" id="increment_zar" name="increment_zar" value="<?php echo auction_h(auction_input($_POST, 'increment_zar')); ?>" /></p>
 <p><input type="submit" value="Attach equipment" /></p></form><?php } ?>
 <h3>Current lots</h3>
 <?php foreach ($lots as $lot) { ?><p>Lot <?php echo auction_h($lot['lot_number']); ?>: <?php echo auction_h($lot['title']); ?></p><ul><?php foreach ($lot['items'] as $item) { ?><li><?php echo auction_h($item['title']); ?> (<?php echo auction_h($item['status']); ?>)</li><?php } ?></ul><?php } ?>
