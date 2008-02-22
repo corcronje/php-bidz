@@ -1,0 +1,19 @@
+Private image storage
+=====================
+
+Set image_storage_dir in config/database.php, or set BIDZ_IMAGE_STORAGE_DIR in
+the application environment. The local configuration file takes precedence.
+The example path is /var/lib/bidz/images; change it to a directory that exists
+outside the web document root and is writable by the PHP application account.
+Do not grant write access to untrusted users or serve this directory directly.
+
+The application generates stored filenames and serves images by metadata ID.
+Public delivery is limited to equipment attached to an auction that is not
+closed. The configured path is resolved and checked against the document root
+before any file is used.
+
+Set upload_max_filesize to at least 10M, post_max_size above the total request
+limit you intend to allow (more than 50M for five maximum-size images), and
+max_file_uploads to at least five. The application rejects a request exceeding
+post_max_size and independently limits each JPEG to 10 MB and each item to five
+images. No uploaded image is sent by email.

@@ -7,14 +7,16 @@ function bidz_database_config()
         'port' => 3306,
         'database' => 'bidz',
         'username' => 'bidz',
-        'password' => ''
+        'password' => '',
+        'image_storage_dir' => ''
     );
     $environment = array(
         'host' => 'BIDZ_DB_HOST',
         'port' => 'BIDZ_DB_PORT',
         'database' => 'BIDZ_DB_NAME',
         'username' => 'BIDZ_DB_USER',
-        'password' => 'BIDZ_DB_PASSWORD'
+        'password' => 'BIDZ_DB_PASSWORD',
+        'image_storage_dir' => 'BIDZ_IMAGE_STORAGE_DIR'
     );
     foreach ($environment as $key => $name) {
         $value = getenv($name);
@@ -30,6 +32,13 @@ function bidz_database_config()
             throw new Exception('Database config must return an array.');
         }
         $defaults = array_merge($defaults, $local);
+    }
+
+    if (!defined('BIDZ_IMAGE_STORAGE_DIR') &&
+        isset($defaults['image_storage_dir']) &&
+        is_string($defaults['image_storage_dir']) &&
+        $defaults['image_storage_dir'] !== '') {
+        define('BIDZ_IMAGE_STORAGE_DIR', $defaults['image_storage_dir']);
     }
 
     foreach (array('host', 'database', 'username') as $key) {
