@@ -34,4 +34,5 @@ under-reserve bid requires a separate explicit confirmation; the accepted bid,
 UTC time, administrator and reserve-waiver flag are recorded. Review a new
 highest bid again if it changes while acceptance is being prepared. Acceptance
 is allowed after an auction closes; it is never performed automatically.
-Mail is queued only; this feature does not send email or supply a queue worker.
+The bidding code only queues winner mail; configure and run the separate worker
+as described in MAIL_SETUP.TXT.

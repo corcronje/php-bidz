@@ -61,6 +61,30 @@ and prints it once; capture the output securely. See ADMIN_BIDDERS_SETUP.txt
 and ACCOUNT_SETUP.txt for account, HTTPS, session, and recovery requirements.
 Installations must use HTTPS and keep application logs and backups restricted.
 
+Backups
+-------
+
+Back up the database, private image directory and local configuration. For a
+consistent database-and-image backup, temporarily stop web writes while
+capturing both. For example, with the application database account:
+
+    mysqldump --single-transaction --default-character-set=utf8 -h 127.0.0.1 -u bidz -p bidz > bidz.sql
+    tar -czf bidz-images.tar.gz -C /var/lib/bidz/images .
+
+Use the configured image_storage_dir in place of /var/lib/bidz/images. Keep
+database and image archives together as one dated backup set; protect them
+because they contain bidder data and equipment photographs. Back up
+config/database.php separately in restricted storage and never include it in a
+public or web-accessible archive. Keep multiple protected copies and test
+restores regularly.
+
+To restore, stop web writes, restore the SQL dump into the intended database,
+and extract the matching image archive into the configured private image
+directory. Restore the matching local configuration, verify ownership and
+permissions, and check the site before resuming writes. A database-only restore
+can leave image references without files, and an image-only restore can leave
+unreferenced files.
+
 Migrations and recovery
 -----------------------
 
@@ -93,7 +117,8 @@ independent messages.
 
 The current source includes bidder accounts, administrator bidder management,
 equipment and private image management, public auction browsing, auction/lot
-management, and interest registration. Bidding, queued mail delivery, and
-auction reports are not yet included. See DEPENDENCIES.TXT for third-party
-licenses and release dates. PHP 5.2 is the compatibility target but is not
-available on the development machine, so runtime compatibility is unverified.
+management, interest registration, transactional bidding and acceptance, and
+a persistent mail queue with a CLI worker. Administrator auction reports are
+not yet included. See DEPENDENCIES.TXT for third-party licenses and release
+dates. PHP 5.2 is the compatibility target but is not available on the
+development machine, so runtime compatibility is unverified.
