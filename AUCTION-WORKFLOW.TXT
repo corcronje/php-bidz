@@ -8,7 +8,7 @@ role). Equipment must already exist; this workflow does not manage equipment.
 Lot numbers are text and unique within an auction. Equipment can be attached
 only once per auction. Reserve is optional; reserve and minimum opening are
 entered separately as non-negative rand amounts (e.g. 1250.00), and stored as
-integer cents. Reserves are not public.
+integer cents. A positive bid increment is also required. Reserves are not public.
 
 All database timestamps are UTC. Start inputs and displays use PHP's configured
 default timezone. The site administrator must set date.timezone in php.ini to
@@ -22,8 +22,8 @@ when a local time occurs twice, PHP's timezone rules choose the occurrence.
 A non-closed auction becomes effectively active at its start, whether its saved
 status is scheduled or active. A future start is upcoming even if saved active;
 closed always takes precedence. Saving closed closes an auction; an admin can
-reopen it by changing the status. Item status remains pending when attached;
-this layer does not implement bidding or item status transitions.
+reopen it by changing the status. See BIDDING_SETUP.TXT for item bidding and
+explicit sale acceptance.
 
 Signed-in, unblocked bidders can register or update interest only before the
 start of a non-closed auction. Reminder preferences are stored only; no email is

@@ -1,0 +1,40 @@
+<h2>Bids and sales</h2>
+<p><a href="admin_auctions.php">Manage auctions</a></p>
+<?php if ($message !== '') { ?><p><?php echo auction_h($message); ?></p><?php } ?>
+<?php if ($confirmation) {
+    $confirmationItem = false;
+    foreach ($items as $entry) {
+        if ((string)$entry['id'] === $confirmation['item_id'] && (string)$entry['bid_id'] === $confirmation['bid_id']) { $confirmationItem = $entry; break; }
+    }
+    if ($confirmationItem && Bidding::belowReserve($confirmationItem['reserve_cents'], $confirmationItem['amount_cents'])) { ?>
+<h3>Confirm reserve waiver</h3>
+<p>The highest bid for <?php echo auction_h($confirmationItem['item_title']); ?> is <?php echo auction_h(BidzMoney::formatZar($confirmationItem['amount_cents'])); ?>, below the reserve of <?php echo auction_h(BidzMoney::formatZar($confirmationItem['reserve_cents'])); ?>. Accepting it waives the reserve.</p>
+<form action="admin_bids.php" method="post">
+<input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" />
+<input type="hidden" name="action" value="confirm_waiver" />
+<input type="hidden" name="item_id" value="<?php echo auction_h($confirmation['item_id']); ?>" />
+<input type="hidden" name="bid_id" value="<?php echo auction_h($confirmation['bid_id']); ?>" />
+<p><label><input type="checkbox" name="waiver" value="yes" /> I explicitly waive the reserve and accept this bid.</label></p>
+<p><input type="submit" value="Confirm sale below reserve" /></p>
+</form>
+<?php } else { ?><p>The bid or reserve has changed. Review the current highest bid.</p><?php } } ?>
+<h3>Highest bid per item</h3>
+<?php if (!count($items)) { ?><p>No items have been attached.</p><?php } ?>
+<table><tr><th>Auction / lot / item</th><th>Status</th><th>Highest bid</th><th>Reserve</th><th>Action</th></tr>
+<?php foreach ($items as $entry) { ?>
+<tr><td><?php echo auction_h($entry['auction_title'] . ' / ' . $entry['lot_number'] . ' / ' . $entry['item_title']); ?></td>
+<td><?php echo auction_h($entry['status']); ?><?php if ($entry['status'] === 'sold') { ?> (accepted <?php echo auction_h($entry['accepted_at']); ?> UTC<?php if ($entry['reserve_waived']) { ?>, reserve waived<?php } ?>)<?php } ?></td>
+<td><?php echo $entry['bid_id'] === null ? 'No bids' : auction_h(BidzMoney::formatZar($entry['amount_cents'])) . ' (bidder #' . auction_h($entry['bidder_id']) . ')'; ?> <a href="admin_bids.php?history=<?php echo auction_h($entry['id']); ?>">History</a></td>
+<td><?php echo $entry['reserve_cents'] === null ? 'None' : auction_h(BidzMoney::formatZar($entry['reserve_cents'])); ?><?php if ($entry['bid_id'] !== null && Bidding::belowReserve($entry['reserve_cents'], $entry['amount_cents'])) { ?> (below reserve)<?php } ?></td>
+<td><?php if ($entry['status'] === 'pending') { ?>
+<form action="admin_bids.php" method="post"><input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="action" value="open" /><input type="hidden" name="item_id" value="<?php echo auction_h($entry['id']); ?>" /><input type="submit" value="Open item" /></form>
+<?php } elseif (($entry['status'] === 'active' || $entry['status'] === 'unsold') && $entry['bid_id'] !== null) { ?>
+<form action="admin_bids.php" method="post"><input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="action" value="accept" /><input type="hidden" name="item_id" value="<?php echo auction_h($entry['id']); ?>" /><input type="hidden" name="bid_id" value="<?php echo auction_h($entry['bid_id']); ?>" /><input type="submit" value="Accept highest bid" /></form>
+<?php } ?></td></tr>
+<?php } ?></table>
+<?php if ($historyId !== '') { ?>
+<h3>Bid history for item #<?php echo auction_h($historyId); ?></h3>
+<?php if (!count($history)) { ?><p>No bids found.</p><?php } else { ?>
+<table><tr><th>Bid</th><th>Bidder</th><th>Amount</th><th>Time (UTC)</th></tr>
+<?php foreach ($history as $bid) { ?><tr><td><?php echo auction_h($bid['id']); ?></td><td><?php echo auction_h($bid['first_name'] . ' ' . $bid['last_name'] . ' (#' . $bid['bidder_id'] . ', ' . $bid['email'] . ')'); ?></td><td><?php echo auction_h(BidzMoney::formatZar($bid['amount_cents'])); ?></td><td><?php echo auction_h($bid['placed_at']); ?></td></tr><?php } ?>
+</table><?php } } ?>

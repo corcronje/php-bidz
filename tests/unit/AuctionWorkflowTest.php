@@ -31,13 +31,13 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
     {
         $db = new AuctionTestDatabase();
         $workflow = new AuctionWorkflow($db);
-        $workflow->attachItem('1', '2', '3', '1250.75', '100.50');
-        $this->assertEquals(array('1', '2', '3', '125075', '10050', 'pending'), $db->parameters);
-        $workflow->attachItem('1', '2', '3', '', '0');
-        $this->assertEquals(array('1', '2', '3', null, '0', 'pending'), $db->parameters);
+        $workflow->attachItem('1', '2', '3', '1250.75', '100.50', '2.25');
+        $this->assertEquals(array('1', '2', '3', '125075', '10050', '225', 'active'), $db->parameters);
+        $workflow->attachItem('1', '2', '3', '', '0', '1');
+        $this->assertEquals(array('1', '2', '3', null, '0', '100', 'active'), $db->parameters);
         $this->assertEquals('18446744073709551615', AuctionWorkflow::zarToCents('184467440737095516.15', false));
         try {
-            $workflow->attachItem('1', '2', '3', '10.001', '1');
+            $workflow->attachItem('1', '2', '3', '10.001', '1', '1');
             $this->fail('Fractions of a cent must be rejected.');
         } catch (InvalidArgumentException $exception) { $this->assertTrue(true); }
         try {
@@ -45,9 +45,15 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
             $this->fail('Out-of-range cents must be rejected.');
         } catch (InvalidArgumentException $exception) { $this->assertTrue(true); }
         try {
-            $workflow->attachItem('1', '2', '3', '', '');
+            $workflow->attachItem('1', '2', '3', '', '', '1');
             $this->fail('The minimum opening amount is required.');
         } catch (InvalidArgumentException $exception) { $this->assertTrue(true); }
+        foreach (array('', '0') as $increment) {
+            try {
+                $workflow->attachItem('1', '2', '3', '', '1', $increment);
+                $this->fail('A positive explicit increment is required.');
+            } catch (InvalidArgumentException $exception) { $this->assertTrue(true); }
+        }
     }
 
     public function testSearchUsesPreparedLiteralPatterns()

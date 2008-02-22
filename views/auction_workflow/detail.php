@@ -2,7 +2,7 @@
 <h2><?php echo auction_h($auction['title']); ?></h2>
 <p><?php echo nl2br(auction_h($auction['description'])); ?></p>
 <p>Start: <?php echo auction_h(auction_display_start($auction['starts_at'])); ?></p>
-<p>Availability: <?php echo auction_h(ucfirst($availability)); ?>. <?php if ($availability == 'upcoming') { ?>Bidding is not yet available.<?php } elseif ($availability == 'closed') { ?>Bidding is closed.<?php } else { ?>Bid placement is not available on this site yet.<?php } ?></p>
+<p>Availability: <?php echo auction_h(ucfirst($availability)); ?>. <?php if ($availability == 'upcoming') { ?>Bidding is not yet available.<?php } elseif ($availability == 'closed') { ?>Bidding is closed.<?php } ?></p>
 <?php if ($availability == 'upcoming') { ?>
 <?php if ($bidder) { ?>
 <form action="auction_interest.php" method="post">
@@ -23,5 +23,18 @@
 <div><strong><?php echo auction_h($item['title']); ?></strong><p><?php echo nl2br(auction_h($item['description'])); ?></p>
 <p>Manufacturer: <?php echo auction_h($item['manufacturer']); ?>; Model: <?php echo auction_h($item['model']); ?>; Year: <?php echo auction_h($item['manufacture_year']); ?></p>
 <p>Opening amount: <?php echo auction_h(BidzMoney::formatZar($item['minimum_opening_cents'])); ?>; Item status: <?php echo auction_h($item['status']); ?></p>
+<?php $next = Bidding::nextMinimum($item['minimum_opening_cents'], $item['minimum_increment_cents'], $item['highest_cents']); ?>
+<p>Current bid: <?php echo $item['highest_cents'] === null ? 'No bids' : auction_h(BidzMoney::formatZar($item['highest_cents'])); ?>;
+Increment: <?php echo auction_h(BidzMoney::formatZar($item['minimum_increment_cents'])); ?>;
+Next minimum: <?php echo $next === null ? 'No higher amount can be stored' : auction_h(BidzMoney::formatZar($next)); ?>.</p>
+<?php if ($availability == 'active' && $item['status'] == 'active' && $next !== null) { ?>
+<?php if ($bidder) { ?>
+<form action="bid.php" method="post">
+<input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" />
+<input type="hidden" name="item_id" value="<?php echo auction_h($item['id']); ?>" />
+<p><label>Bid in rand <input type="text" name="amount_zar" /></label> <input type="submit" value="Place bid" /></p>
+</form>
+<?php } elseif (!$user) { ?><p><a href="login.php">Sign in</a> as a bidder to bid.</p><?php } ?>
+<?php } ?>
 <?php foreach ($item['images'] as $image) { ?><img src="image.php?id=<?php echo (int)$image['id']; ?>" alt="<?php echo auction_h($item['title']); ?>" width="120" /><?php } ?>
 </div><?php } } ?>
