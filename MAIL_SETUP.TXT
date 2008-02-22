@@ -1,0 +1,72 @@
+Persistent mail queue
+=====================
+
+Apply the existing initial schema before using the worker. Configure the same
+BIDZ_DB_* settings as the web application. Run only on a trusted host, outside
+web requests. Database dates, including auction starts and queue times, are UTC.
+Use NTP and synchronize the database and worker host clocks. MySQL's
+UTC_TIMESTAMP() supplies all queue timestamps; cron itself uses its host's cron
+timezone, not the auction display timezone.
+
+Set BIDZ_MAIL_FROM to an explicit, valid sender email address in the worker's
+private environment. Configure PHP CLI's sendmail_path and a working local MTA
+or sendmail-compatible relay, including domain authorization (SPF/DKIM as
+appropriate), before enabling delivery. mail() returning true means the local
+transport accepted the message, not that it reached the recipient. Do not put
+credentials into the repository or command lines. Protect environment files,
+queue data, and MTA logs; they contain message contents and addresses.
+
+BIDZ_REMINDER_HOURS is an integer from 1 to 720, default 24. A reminder is
+scheduled that many hours before start, or sent on the next run if the window
+has already begun. It is never sent at or after start. Interested, unblocked
+bidders receive a go-live notification at or after the configured start;
+closed auctions are excluded. The next worker run reconciles pending messages
+against current starts, titles, addresses, status and reminder preferences;
+these are also rechecked under database row locks immediately before delivery.
+An already sent message cannot be unsent when an auction is rescheduled. A
+sent notification is not sent again for a later start; a sent reminder stays
+marked sent. Failed messages require manual retry, even after rescheduling.
+
+Example cron entry, after supplying the protected environment by your local
+service manager or cron configuration (replace the paths for your installation):
+
+    * * * * * cd /path/to/bidz && /usr/bin/php scripts/mail_worker.php
+
+Monitor the process exit status and stderr, the local MTA, and failed or stale
+queue rows. A run processes at most 100 messages; run often enough to handle
+load. An unavailable lock, configuration or database failure exits nonzero.
+Delivery failures also exit nonzero and are stored as a generic last_error.
+The worker deliberately does not log database exception text or email details.
+Unexpected database failures require administrator investigation.
+
+Attempts are committed before calling the transport. A failure is retried up
+to five times with exponential delays of 1, 2, 4 and 8 minutes; the fifth
+failure is marked failed. After investigating and correcting the cause, use:
+
+    php scripts/mail_worker.php --retry QUEUE_ID
+
+This only requeues a failed row, resets its attempt count and sends nothing.
+The normal worker reconciles and checks eligibility again before sending.
+
+Workers share a per-database MySQL named lock across scheduling, claiming and
+sending. Never run other queue consumers without that same lock and protocol.
+A sending row older than one hour is recovered only while holding the lock;
+its delivery outcome is unknown. Ensure the MTA call and worker process cannot
+continue for an hour after losing their database connection: a named lock is
+released when that connection dies, so no database lock can protect a mail
+call that continues after connection loss. Do not run workers against the same
+queue through different MySQL servers with independent named locks.
+
+Delivery is at least once, not exactly once. If a process or connection fails
+after the transport accepts a message but before the sent transaction commits,
+recovery may send it again, including a reminder. A retry of an uncertain
+failed row can also duplicate it. A transaction cannot undo mail already
+accepted by the MTA. Review uncertain rows before retrying.
+
+Other application code may require classes/MailQueue.php and call enqueue with
+a stable, nonempty dedupe key (at most 190 bytes), recipient, subject, body and
+UTC available_at. Use a distinct key per logical message; the unique index
+makes repeated inserts no-ops, including for sent and failed rows. The prefixes
+auction-live: and auction-reminder: are reserved. Winner-message producers
+must choose their own stable namespace and the worker sends their queue rows
+without interpreting them as auction interest notifications.
