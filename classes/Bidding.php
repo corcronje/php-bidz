@@ -56,6 +56,9 @@ class Bidding
     public function place($itemId, $bidderId, $amount)
     {
         $amount = BidzMoney::parseZar($amount);
+        if ($amount === '0') {
+            throw new InvalidArgumentException('A bid must be greater than zero.');
+        }
         $this->db->beginTransaction();
         try {
             $locked = $this->lockItem($itemId);
