@@ -118,7 +118,19 @@ independent messages.
 The current source includes bidder accounts, administrator bidder management,
 equipment and private image management, public auction browsing, auction/lot
 management, interest registration, transactional bidding and acceptance, and
-a persistent mail queue with a CLI worker. Administrator auction reports are
-not yet included. See DEPENDENCIES.TXT for third-party licenses and release
-dates. PHP 5.2 is the compatibility target but is not available on the
-development machine, so runtime compatibility is unverified.
+a persistent mail queue with a CLI worker. The administrator auction report is
+linked from Manage auctions and requires an active administrator on each
+request. It covers all auctions: listed means an auction item whose status is
+not withdrawn; stock is the sum of listed reserves, with no reserve counted as
+zero. Sold means listed with sold status; sales use the accepted bid, not
+necessarily the highest historical bid. A warning identifies sold items with
+no accepted bid. Sale value divided by stock value is undefined when stock is
+zero and differs from the percentage of listed items sold. Percentages are
+rounded half up to two decimal places. Top sales are ordered by accepted amount
+descending, then auction item ID ascending. Bid history and highest bids include
+all statuses, including withdrawn and unsold; bidless items appear in the latter.
+Highest-bid ties use ascending bid ID. Report data includes private bidder and
+reserve information; protect administrator accounts and access over HTTPS.
+See DEPENDENCIES.TXT for third-party licenses and release dates. PHP 5.2 is the
+compatibility target but is not available on the development machine, so
+runtime compatibility is unverified.

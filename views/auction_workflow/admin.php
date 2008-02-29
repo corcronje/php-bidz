@@ -1,5 +1,5 @@
 <h2>Manage auctions</h2>
-<p><a href="auctions.php">Public auctions</a> | <a href="admin_auctions.php">Create auction</a> | <a href="admin_bids.php">Bids and sales</a></p>
+<p><a href="auctions.php">Public auctions</a> | <a href="admin_auctions.php">Create auction</a> | <a href="admin_bids.php">Bids and sales</a> | <a href="admin_auction_report.php">Auction report</a></p>
 <ul><?php foreach ($auctions as $entry) { ?><li><a href="admin_auctions.php?id=<?php echo (int)$entry['id']; ?>"><?php echo auction_h($entry['title']); ?></a></li><?php } ?></ul>
 <h3><?php echo $auction ? 'Edit auction' : 'Create auction'; ?></h3>
 <form action="admin_auctions.php" method="post">

@@ -1,0 +1,67 @@
+<?php
+require_once dirname(__FILE__) . '/../../classes/AuctionReport.php';
+require_once dirname(__FILE__) . '/../../includes/auction_init.php';
+
+class AuctionReportTestDatabase
+{
+    var $sql = '';
+    function prepare($sql) { $this->sql = $sql; return $this; }
+    function execute($values) {}
+    function fetch($mode) { return array(); }
+    function fetchAll($mode) { return array(); }
+}
+
+class AuctionReportTest extends PHPUnit_Framework_TestCase
+{
+    function testPercentagesHandleZeroAndExactRoundingWithoutFloats()
+    {
+        $this->assertNull(AuctionReport::percentage('100', '0'));
+        $this->assertEquals('0.00', AuctionReport::percentage('0', '7'));
+        $this->assertEquals('33.33', AuctionReport::percentage('1', '3'));
+        $this->assertEquals('0.01', AuctionReport::percentage('1', '20000'));
+        $this->assertEquals('200.00', AuctionReport::percentage('36893488147419103230', '18446744073709551615'));
+        $this->assertEquals('R 368,934,881,474,191,032.30', AuctionReport::formatCents('36893488147419103230'));
+    }
+
+    function testSummaryAndTopSalesUseAcceptedBidsAndListedStatus()
+    {
+        $db = new AuctionReportTestDatabase();
+        $report = new AuctionReport($db);
+        $report->summary();
+        $this->assertTrue(strpos($db->sql, "ai.status <> 'withdrawn'") !== false);
+        $this->assertTrue(strpos($db->sql, 'b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id') !== false);
+        $this->assertTrue(strpos($db->sql, 'SUM(ai.reserve_cents)') !== false);
+        $report->topSales();
+        $this->assertTrue(strpos($db->sql, 'b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id') !== false);
+        $this->assertTrue(strpos($db->sql, 'ORDER BY b.amount_cents DESC, ai.id ASC LIMIT 10') !== false);
+    }
+
+    function testHistoricalQueriesIncludeWithdrawnAndBidlessItems()
+    {
+        $db = new AuctionReportTestDatabase();
+        $report = new AuctionReport($db);
+        $report->highestBids();
+        $this->assertTrue(strpos($db->sql, 'LEFT JOIN bids b') !== false);
+        $this->assertTrue(strpos($db->sql, 'ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1') !== false);
+        $this->assertTrue(strpos($db->sql, "status <> 'withdrawn'") === false);
+        $report->bidHistory();
+        $this->assertTrue(strpos($db->sql, 'FROM bids b JOIN auction_items ai') !== false);
+        $this->assertTrue(strpos($db->sql, "status <> 'withdrawn'") === false);
+    }
+
+    function testReportEscapesPrivateHistoryAndLabelsUndefinedRatio()
+    {
+        $summary = array('listed_count' => '1', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'missing_accepted_count' => '0');
+        $topSales = array();
+        $highestBids = array(array('id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'bid_id' => null));
+        $bidHistory = array(array('bid_id' => '2', 'item_id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'first_name' => '<Alice>', 'last_name' => 'Smith', 'bidder_id' => '3', 'email' => 'a@example.com', 'amount_cents' => '100', 'placed_at' => '2008-01-01 00:00:00'));
+        ob_start();
+        require dirname(__FILE__) . '/../../views/auction_report/admin.php';
+        $html = ob_get_clean();
+        $this->assertTrue(strpos($html, 'Undefined (stock value is zero)') !== false);
+        $this->assertTrue(strpos($html, 'No bids') !== false);
+        $this->assertTrue(strpos($html, '&lt;script&gt;') !== false);
+        $this->assertTrue(strpos($html, '&lt;Alice&gt;') !== false);
+        $this->assertTrue(strpos($html, '<script>') === false);
+    }
+}
