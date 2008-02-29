@@ -36,5 +36,5 @@ Next minimum: <?php echo $next === null ? 'No higher amount can be stored' : auc
 </form>
 <?php } elseif (!$user) { ?><p><a href="login.php">Sign in</a> as a bidder to bid.</p><?php } ?>
 <?php } ?>
-<?php foreach ($item['images'] as $image) { ?><img src="image.php?id=<?php echo (int)$image['id']; ?>" alt="<?php echo auction_h($item['title']); ?>" width="120" /><?php } ?>
+<?php if ($availability != 'closed') { foreach ($item['images'] as $image) { ?><img src="image.php?id=<?php echo (int)$image['id']; ?>" alt="<?php echo auction_h($item['title']); ?>" width="120" /><?php } } ?>
 </div><?php } } ?>

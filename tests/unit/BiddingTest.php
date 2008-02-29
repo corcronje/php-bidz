@@ -81,6 +81,20 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertContains('UTC_TIMESTAMP()', $last[0]);
     }
 
+    function testZeroBidIsRejectedEvenWhenOpeningAmountIsZero()
+    {
+        $db = new BiddingTestDatabase();
+        $db->item['minimum_opening_cents'] = '0';
+        $bidding = new Bidding($db);
+        try {
+            $bidding->place('2', '3', '0.00');
+            $this->fail('A zero-value bid must not be accepted.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertEquals('', $db->transaction);
+            $this->assertEquals(array(), $db->calls);
+        }
+    }
+
     function testAcceptanceRechecksHighestAndWaiverAndRollsBackQueueFailure()
     {
         $db = new BiddingTestDatabase();
