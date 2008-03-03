@@ -45,6 +45,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
     function testNextMinimumUsesExactIntegerStringsAndDetectsOverflow()
     {
         $this->assertEquals('100', Bidding::nextMinimum('100', '25', null));
+        $this->assertEquals('1', Bidding::nextMinimum('0', '25', null));
         $this->assertEquals('18446744073709551615', Bidding::nextMinimum('100', '5', '18446744073709551610'));
         $this->assertNull(Bidding::nextMinimum('100', '6', '18446744073709551610'));
         $this->assertTrue(Bidding::belowReserve('18446744073709551615', '18446744073709551614'));

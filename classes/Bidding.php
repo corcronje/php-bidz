@@ -16,7 +16,7 @@ class Bidding
 
     public static function nextMinimum($opening, $increment, $highest)
     {
-        if ($highest === null) { return $opening; }
+        if ($highest === null) { return $opening === '0' ? '1' : $opening; }
         try {
             return BidzMoney::addCents($highest, $increment);
         } catch (InvalidArgumentException $exception) {
