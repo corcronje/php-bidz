@@ -8,9 +8,10 @@ rand increment. New attachments are open (active); existing pending assignments
 remain pending and may be opened from admin_bids.php. An item accepts bids only
 when active, its auction is not closed, and its UTC start has been reached.
 Scheduled auctions become available at their start; they do not automatically
-sell. The opening amount is the first minimum; subsequent bids must reach the
-highest bid plus the item's increment. If that sum exceeds unsigned BIGINT,
-no further bid can be stored.
+sell. The opening amount is the first minimum; when it is zero, the first bid
+must still be positive (at least R0.01). Subsequent bids must reach the highest
+bid plus the item's increment. If that sum exceeds unsigned BIGINT, no further
+bid can be stored.
 
 Recovery after a failed migration 002
 -------------------------------------
