@@ -53,6 +53,30 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertFalse(Bidding::belowReserve(null, '0'));
     }
 
+    function testBidLocksAuctionBeforeItemWithForUpdate()
+    {
+        $db = new BiddingTestDatabase();
+        $bidding = new Bidding($db);
+        $bidding->place('2', '3', '1.00');
+
+        $auctionIndex = false;
+        $itemIndex = false;
+        foreach ($db->calls as $index => $call) {
+            if (strpos($call[0], 'SELECT id, status, starts_at') === 0) {
+                $auctionIndex = $index;
+                $this->assertTrue(strpos($call[0], 'FOR UPDATE') !== false);
+            }
+            if (strpos($call[0], 'SELECT * FROM auction_items') === 0) {
+                $itemIndex = $index;
+                $this->assertTrue(strpos($call[0], 'FOR UPDATE') !== false);
+            }
+        }
+
+        $this->assertTrue($auctionIndex !== false);
+        $this->assertTrue($itemIndex !== false);
+        $this->assertTrue($auctionIndex < $itemIndex);
+    }
+
     function testBidRechecksStatusMinimumAndBlockedBidderUnderTransaction()
     {
         $db = new BiddingTestDatabase();
