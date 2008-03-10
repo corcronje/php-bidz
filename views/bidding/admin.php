@@ -26,7 +26,8 @@
 <td><?php echo auction_h($entry['status']); ?><?php if ($entry['status'] === 'sold') { ?> (accepted <?php echo auction_h($entry['accepted_at']); ?> UTC<?php if ($entry['reserve_waived']) { ?>, reserve waived<?php } ?>)<?php } ?></td>
 <td><?php echo $entry['bid_id'] === null ? 'No bids' : auction_h(BidzMoney::formatZar($entry['amount_cents'])) . ' (bidder #' . auction_h($entry['bidder_id']) . ')'; ?> <a href="admin_bids.php?history=<?php echo auction_h($entry['id']); ?>">History</a></td>
 <td><?php echo $entry['reserve_cents'] === null ? 'None' : auction_h(BidzMoney::formatZar($entry['reserve_cents'])); ?><?php if ($entry['bid_id'] !== null && Bidding::belowReserve($entry['reserve_cents'], $entry['amount_cents'])) { ?> (below reserve)<?php } ?></td>
-<td><?php if ($entry['status'] === 'pending') { ?>
+<td><a href="admin/item-edit.php?id=<?php echo auction_h($entry['equipment_item_id']); ?>">Inspect / edit equipment</a>
+<?php if ($entry['status'] === 'pending') { ?>
 <form action="admin_bids.php" method="post"><input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="action" value="open" /><input type="hidden" name="item_id" value="<?php echo auction_h($entry['id']); ?>" /><input type="submit" value="Open item" /></form>
 <?php } elseif (($entry['status'] === 'active' || $entry['status'] === 'unsold') && $entry['bid_id'] !== null) { ?>
 <form action="admin_bids.php" method="post"><input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="action" value="accept" /><input type="hidden" name="item_id" value="<?php echo auction_h($entry['id']); ?>" /><input type="hidden" name="bid_id" value="<?php echo auction_h($entry['bid_id']); ?>" /><input type="submit" value="Accept highest bid" /></form>
