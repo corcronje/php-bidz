@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__FILE__) . '/../includes/account_helpers.php';
+require_once dirname(__FILE__) . '/../includes/auction_init.php';
 require_once dirname(__FILE__) . '/../models/Account.php';
 require_once dirname(__FILE__) . '/../controllers/AccountController.php';
 
@@ -180,6 +181,50 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertFalse(Csrf::validate($token . 'x'));
         $this->assertFalse(Csrf::validate(array($token)));
         $this->assertEquals('&lt;script&gt;&quot;&#039;', account_escape('<script>"\''));
+    }
+
+    function renderAccount($user, $auctions, $nowUtc)
+    {
+        $csrf = 'token';
+        ob_start();
+        require dirname(__FILE__) . '/../views/account.php';
+        return ob_get_clean();
+    }
+
+    function testBidderAccountListsAvailabilityAndEscapesAuctionTitles()
+    {
+        $timezone = date_default_timezone_get();
+        date_default_timezone_set('UTC');
+        $user = array('first_name' => 'A', 'last_name' => 'Bidder', 'role' => 'bidder');
+        $auctions = array(
+            array('id' => '7', 'title' => '<Live>', 'status' => 'scheduled', 'starts_at' => '2026-01-01 10:00:00', 'email' => 'private@example.com'),
+            array('id' => '8', 'title' => 'Future', 'status' => 'active', 'starts_at' => '2026-01-01 10:00:01')
+        );
+        $html = $this->renderAccount($user, $auctions, '2026-01-01 10:00:00');
+        date_default_timezone_set($timezone);
+        $this->assertContains('auction_detail.php?id=7', $html);
+        $this->assertContains('auction_detail.php?id=8', $html);
+        $this->assertContains('&lt;Live&gt;', $html);
+        $this->assertNotContains('<Live>', $html);
+        $this->assertContains('2026-01-01 10:00:00 UTC', $html);
+        $this->assertContains('>Active</td>', $html);
+        $this->assertContains('Upcoming - bidding not yet available', $html);
+        $this->assertContains('register interest or request a reminder', $html);
+        $this->assertNotContains('private@example.com', $html);
+        $this->assertNotContains('Manage bidders', $html);
+    }
+
+    function testAccountEmptyStateAndAdministratorLinks()
+    {
+        $user = array('first_name' => 'A', 'last_name' => 'User', 'role' => 'bidder');
+        $html = $this->renderAccount($user, array(), '2026-01-01 10:00:00');
+        $this->assertContains('No active or upcoming auctions.', $html);
+        $user['role'] = 'admin';
+        $html = $this->renderAccount($user, array(), '2026-01-01 10:00:00');
+        $this->assertContains('admin_bidders.php', $html);
+        $this->assertContains('logout.php', $html);
+        $this->assertNotContains('Active and upcoming auctions', $html);
+        $this->assertNotContains('No active or upcoming auctions.', $html);
     }
 
     function testInsertUsesBidderStatusAndAcceptanceTimestamp()
