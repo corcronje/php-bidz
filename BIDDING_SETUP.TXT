@@ -28,8 +28,10 @@ rerunning the original migration. Account for foreign-key dependencies when
 undoing changes. Never mark a partially applied migration as applied. See
 README.TXT, "Migrations and recovery", for the general recovery procedure.
 
-Administrators can inspect all items and bid histories at admin_bids.php,
-including unsold and bidless items. Accepting a current highest bid marks the
+Administrators can review all items and bid histories at admin_bids.php,
+including unsold and bidless items. Each row's "Inspect / edit equipment" link
+opens its associated equipment record in the protected admin item-edit page;
+that page also allows changes. Accepting a current highest bid marks the
 item sold and queues the winner notification in the same transaction. An
 under-reserve bid requires a separate explicit confirmation; the accepted bid,
 UTC time, administrator and reserve-waiver flag are recorded. Review a new

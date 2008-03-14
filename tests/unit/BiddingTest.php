@@ -23,6 +23,11 @@ class BiddingTestStatement
         if (strpos($this->sql, 'SELECT email FROM users') === 0) { return array('email' => 'bidder@example.com'); }
         return false;
     }
+    function fetchAll($mode)
+    {
+        $this->db->fetchAllMode = $mode;
+        return $this->db->items;
+    }
 }
 
 class BiddingTestDatabase
@@ -30,6 +35,8 @@ class BiddingTestDatabase
     var $calls = array();
     var $transaction = '';
     var $failQueue = false;
+    var $fetchAllMode = null;
+    var $items = array();
     var $auction = array('id' => '1', 'status' => 'active', 'starts_at' => '2008-01-01 00:00:00', 'now_utc' => '2008-01-02 00:00:00');
     var $item = array('status' => 'active', 'minimum_opening_cents' => '100', 'minimum_increment_cents' => '25', 'reserve_cents' => '200');
     var $user = array('id' => '3', 'role' => 'bidder', 'is_blocked' => '0', 'email' => 'bidder@example.com');
@@ -42,6 +49,19 @@ class BiddingTestDatabase
 
 class BiddingTest extends PHPUnit_Framework_TestCase
 {
+    function testItemsSelectsEquipmentIdForInspection()
+    {
+        $db = new BiddingTestDatabase();
+        $db->items = array(array('id' => '2', 'equipment_item_id' => '17'));
+        $bidding = new Bidding($db);
+        $items = $bidding->items();
+        $this->assertEquals($db->items, $items);
+        $this->assertEquals(PDO::FETCH_ASSOC, $db->fetchAllMode);
+        $this->assertContains('SELECT ai.id, ai.equipment_item_id,', $db->calls[0][0]);
+        $this->assertContains('JOIN equipment_items e ON e.id = ai.equipment_item_id', $db->calls[0][0]);
+        $this->assertEquals(array(), $db->calls[0][1]);
+    }
+
     function testNextMinimumUsesExactIntegerStringsAndDetectsOverflow()
     {
         $this->assertEquals('100', Bidding::nextMinimum('100', '25', null));
