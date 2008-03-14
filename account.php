@@ -4,6 +4,12 @@ require_once dirname(__FILE__) . '/includes/account_init.php';
 try {
     $user = Auth::requireLogin();
     $csrf = Csrf::getToken();
+    if ($user['role'] === 'bidder') {
+        require_once dirname(__FILE__) . '/includes/auction_init.php';
+        $workflow = new AuctionWorkflow(Database::getConnection());
+        $auctions = $workflow->auctions('', false);
+        $nowUtc = gmdate('Y-m-d H:i:s');
+    }
 } catch (Exception $e) {
     account_log_exception('protected account page', $e);
     header('HTTP/1.1 500 Internal Server Error');
