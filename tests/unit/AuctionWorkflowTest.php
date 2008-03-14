@@ -63,6 +63,17 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $workflow->auctions('a%_=' );
         $this->assertEquals(array('%a=%=_==%', '%a=%=_==%'), $db->parameters);
         $this->assertTrue(strpos($db->sql, 'a%_=') === false);
+        $this->assertTrue(strpos($db->sql, "status <> 'closed'") === false);
+    }
+
+    public function testBidderAuctionQueryExcludesClosedAcrossBothSearchFields()
+    {
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->auctions('a%_', false);
+        $this->assertEquals(array('%a=%=_%', '%a=%=_%'), $db->parameters);
+        $this->assertContains("(title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=') AND status <> 'closed'", $db->sql);
+        $this->assertContains('SELECT id, title, description, status, starts_at FROM auctions', $db->sql);
     }
 
     public function testInterestRequiresFutureNonClosedAuctionAndCanUpdatePreference()
