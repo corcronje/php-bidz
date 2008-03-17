@@ -8,7 +8,8 @@ account page. The bidder account page lists non-closed active and upcoming
 auctions, their start times in the configured site timezone and availability.
 Upcoming auctions cannot be bid on yet; their detail links allow eligible
 bidders to register interest or request a reminder. Administrators retain
-their account links instead of the bidder list. See AUCTION-WORKFLOW.TXT for
+administration links for bidders, equipment, auctions/lots, bids/sales and
+reports instead of the bidder auction list. See AUCTION-WORKFLOW.TXT for
 start-time rules and MAIL_SETUP.TXT for reminder delivery setup.
 
 The shared includes/bootstrap.php must load classes/Database.php and
