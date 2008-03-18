@@ -89,6 +89,8 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertEquals('commit', $db->transaction);
         $this->assertEquals(array('7', '8', 0), $db->parameters);
         $this->assertTrue(strpos($db->sql, 'ON DUPLICATE KEY UPDATE') !== false);
+        $this->assertTrue(strpos($db->queries[1], 'FOR UPDATE') !== false);
+        $this->assertTrue(strpos($db->queries[2], 'ON DUPLICATE KEY UPDATE') !== false);
     }
 
     public function testPublicLotQueriesDoNotSelectReservesOrStoragePaths()
