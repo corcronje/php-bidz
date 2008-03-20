@@ -27,5 +27,6 @@ explicit sale acceptance.
 
 Signed-in, unblocked bidders can register or update interest only before the
 start of a non-closed auction. Reminder preferences are stored only; no email is
-sent. Images reference image.php?id=<image metadata ID>; that safe image
-delivery handler must be supplied separately and must not expose storage paths.
+sent. Each bidder has one interest record per auction; registering again updates
+the reminder preference. Images reference image.php?id=<image metadata ID>; that
+handler serves only auction images and does not expose storage paths.
