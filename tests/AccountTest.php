@@ -222,6 +222,10 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $user['role'] = 'admin';
         $html = $this->renderAccount($user, array(), '2026-01-01 10:00:00');
         $this->assertContains('admin_bidders.php', $html);
+        $this->assertContains('admin/items.php', $html);
+        $this->assertContains('admin_auctions.php', $html);
+        $this->assertContains('admin_bids.php', $html);
+        $this->assertContains('admin_auction_report.php', $html);
         $this->assertContains('logout.php', $html);
         $this->assertNotContains('Active and upcoming auctions', $html);
         $this->assertNotContains('No active or upcoming auctions.', $html);
