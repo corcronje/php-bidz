@@ -76,6 +76,17 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertContains('SELECT id, title, description, status, starts_at FROM auctions', $db->sql);
     }
 
+    public function testBidderAuctionsOnlyLoadCurrentBiddersInterest()
+    {
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->bidderAuctions('17');
+        $this->assertEquals(array('17'), $db->parameters);
+        $this->assertContains('LEFT JOIN auction_interests i ON i.auction_id = a.id AND i.bidder_id = ?', $db->sql);
+        $this->assertContains("WHERE a.status <> 'closed'", $db->sql);
+        $this->assertContains('i.reminder_requested', $db->sql);
+    }
+
     public function testInterestRequiresFutureNonClosedAuctionAndCanUpdatePreference()
     {
         $db = new AuctionTestDatabase();
