@@ -252,6 +252,23 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertContains('Interest registered; reminder requested', $rows[0][1]);
     }
 
+    function testNoReminderPreferenceKeepsUpcomingUpdateLink()
+    {
+        $user = array('first_name' => 'A', 'last_name' => 'Bidder', 'role' => 'bidder');
+        $auctions = array(
+            array('id' => '7', 'title' => 'Upcoming', 'status' => 'scheduled', 'starts_at' => '2026-01-02 10:00:00', 'interest_auction_id' => '7', 'reminder_requested' => '0'),
+            array('id' => '8', 'title' => 'Active', 'status' => 'active', 'starts_at' => '2026-01-01 10:00:00', 'interest_auction_id' => '8', 'reminder_requested' => '0'),
+            array('id' => '9', 'title' => 'Unregistered', 'status' => 'scheduled', 'starts_at' => '2026-01-02 10:00:00', 'interest_auction_id' => null, 'reminder_requested' => null)
+        );
+        $html = $this->renderAccount($user, $auctions, '2026-01-01 10:00:00');
+        preg_match_all('/<tr><td>.*?<\/tr>/s', $html, $rows);
+        $this->assertEquals(3, count($rows[0]));
+        $this->assertContains('Interest registered; reminder not requested - <a href="auction_detail.php?id=7">Update preferences</a>', $rows[0][0]);
+        $this->assertContains('Interest registered; reminder not requested', $rows[0][1]);
+        $this->assertNotContains('Update preferences', $rows[0][1]);
+        $this->assertContains('Not registered - <a href="auction_detail.php?id=9">Register interest or request a reminder</a>', $rows[0][2]);
+    }
+
     function testAccountEmptyStateAndAdministratorLinks()
     {
         $user = array('first_name' => 'A', 'last_name' => 'User', 'role' => 'bidder');
