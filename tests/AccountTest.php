@@ -197,8 +197,9 @@ class AccountTest extends PHPUnit_Framework_TestCase
         date_default_timezone_set('UTC');
         $user = array('first_name' => 'A', 'last_name' => 'Bidder', 'role' => 'bidder');
         $auctions = array(
-            array('id' => '7', 'title' => '<Live>', 'status' => 'scheduled', 'starts_at' => '2026-01-01 10:00:00', 'email' => 'private@example.com'),
-            array('id' => '8', 'title' => 'Future', 'status' => 'active', 'starts_at' => '2026-01-01 10:00:01')
+            array('id' => '7', 'title' => '<Live>', 'status' => 'scheduled', 'starts_at' => '2026-01-01 10:00:00', 'interest_auction_id' => '7', 'reminder_requested' => '1', 'email' => 'private@example.com'),
+            array('id' => '8', 'title' => 'Future', 'status' => 'active', 'starts_at' => '2026-01-01 10:00:01', 'interest_auction_id' => null, 'reminder_requested' => null),
+            array('id' => '9', 'title' => 'Tracked future', 'status' => 'scheduled', 'starts_at' => '2026-01-01 10:00:02', 'interest_auction_id' => '9', 'reminder_requested' => '0')
         );
         $html = $this->renderAccount($user, $auctions, '2026-01-01 10:00:00');
         date_default_timezone_set($timezone);
@@ -209,7 +210,11 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertContains('2026-01-01 10:00:00 UTC', $html);
         $this->assertContains('>Active</td>', $html);
         $this->assertContains('Upcoming - bidding not yet available', $html);
-        $this->assertContains('register interest or request a reminder', $html);
+        $this->assertContains('Register interest or request a reminder', $html);
+        $this->assertContains('Interest registered; reminder requested', $html);
+        $this->assertContains('Interest registered; reminder not requested', $html);
+        $this->assertContains('Update preferences', $html);
+        $this->assertContains('Not registered', $html);
         $this->assertNotContains('private@example.com', $html);
         $this->assertNotContains('Manage bidders', $html);
     }
