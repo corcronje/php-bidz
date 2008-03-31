@@ -87,6 +87,19 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertContains('i.reminder_requested', $db->sql);
     }
 
+    public function testBidderDashboardSearchKeepsInterestAndUsesLiteralPreparedPatterns()
+    {
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->bidderAuctions('17', "a%_='");
+        $this->assertEquals(array('17', "%a=%=_=='%", "%a=%=_=='%"), $db->parameters);
+        $this->assertNotContains("a%_='", $db->sql);
+        $this->assertContains("WHERE a.status <> 'closed' AND (a.title LIKE ? ESCAPE '=' OR a.description LIKE ? ESCAPE '=')", $db->sql);
+        $this->assertContains('LEFT JOIN auction_interests i ON i.auction_id = a.id AND i.bidder_id = ?', $db->sql);
+        $this->assertContains('i.auction_id AS interest_auction_id, i.reminder_requested', $db->sql);
+        $this->assertContains('ORDER BY a.starts_at DESC, a.id DESC', $db->sql);
+    }
+
     public function testInterestRequiresFutureNonClosedAuctionAndCanUpdatePreference()
     {
         $db = new AuctionTestDatabase();
