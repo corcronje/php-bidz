@@ -7,7 +7,8 @@ try {
     if ($user['role'] === 'bidder') {
         require_once dirname(__FILE__) . '/includes/auction_init.php';
         $workflow = new AuctionWorkflow(Database::getConnection());
-        $auctions = $workflow->bidderAuctions($user['id']);
+        $searchText = auction_input($_GET, 'search');
+        $auctions = $workflow->bidderAuctions($user['id'], $searchText);
         $nowUtc = gmdate('Y-m-d H:i:s');
     }
 } catch (Exception $e) {
