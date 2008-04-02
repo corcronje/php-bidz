@@ -183,7 +183,7 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertEquals('&lt;script&gt;&quot;&#039;', account_escape('<script>"\''));
     }
 
-    function renderAccount($user, $auctions, $nowUtc)
+    function renderAccount($user, $auctions, $nowUtc, $searchText = '')
     {
         $csrf = 'token';
         ob_start();
@@ -217,6 +217,19 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertContains('Not registered', $html);
         $this->assertNotContains('private@example.com', $html);
         $this->assertNotContains('Manage bidders', $html);
+    }
+
+    function testBidderSearchFormEscapesSearchAndOffersRecoveryForNoResults()
+    {
+        $user = array('first_name' => 'A', 'last_name' => 'Bidder', 'role' => 'bidder');
+        $search = '<script>"\'&';
+        $html = $this->renderAccount($user, array(), '2026-01-01 10:00:00', $search);
+        $this->assertContains('<form action="account.php" method="get">', $html);
+        $this->assertContains('name="search" id="search" value="&lt;script&gt;&quot;&#039;&amp;"', $html);
+        $this->assertContains('No active or upcoming auctions match &quot;&lt;script&gt;&quot;&#039;&amp;&quot;.', $html);
+        $this->assertContains('Try another search', $html);
+        $this->assertContains('<a href="account.php">Clear search</a>', $html);
+        $this->assertNotContains($search, $html);
     }
 
     function testAccountEmptyStateAndAdministratorLinks()
