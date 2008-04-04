@@ -9,7 +9,15 @@ auctions, their start times in the configured site timezone and availability.
 Upcoming auctions cannot be bid on yet; their detail links allow eligible
 bidders to register interest or request a reminder. The account page shows the
 bidder's own interest and reminder preference, with a link to update upcoming
-auction preferences. Administrators retain
+auction preferences. Bidders can search auction titles and descriptions using
+the account page's GET form (account.php?search=...). Search text is trimmed;
+an empty search lists all active and upcoming auctions. Percent signs,
+underscores and equals signs are matched literally using prepared LIKE
+patterns with ESCAPE '='. Matching otherwise follows the database collation.
+Closed auctions remain excluded, and each result retains only the signed-in
+bidder's interest and reminder fields. The search value is HTML-escaped in
+the form and no-results message; Clear search returns to the full list.
+Administrators retain
 administration links for bidders, equipment, auctions/lots, bids/sales and
 reports instead of the bidder auction list. See AUCTION-WORKFLOW.TXT for
 start-time rules and MAIL_SETUP.TXT for reminder delivery setup.
@@ -57,4 +65,6 @@ the session ID and replaces its CSRF token.
 
 When the terms text in views/terms.php changes, update ACCOUNT_TERMS_VERSION in
 includes/account_helpers.php. The version and UTC acceptance time are stored
-on registration. PHPUnit 3-style tests are in tests/AccountTest.php.
+on registration. PHPUnit 3-style account and search rendering tests are in
+tests/AccountTest.php; bidder search query tests are in
+tests/unit/AuctionWorkflowTest.php.

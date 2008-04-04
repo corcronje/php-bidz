@@ -1,5 +1,14 @@
 <h2>Active and upcoming auctions</h2>
-<?php if (!count($auctions)) { ?><p>No active or upcoming auctions.</p><?php } else { ?>
+<form action="account.php" method="get">
+<label for="search">Search auction titles and descriptions</label>
+<input type="text" name="search" id="search" value="<?php echo auction_h($searchText); ?>">
+<button type="submit">Search</button>
+<a href="account.php">Clear search</a>
+</form>
+<?php if (!count($auctions)) { ?>
+<?php if ($searchText !== '') { ?><p>No active or upcoming auctions match &quot;<?php echo auction_h($searchText); ?>&quot;. Try another search or clear the search to see all active and upcoming auctions.</p>
+<?php } else { ?><p>No active or upcoming auctions.</p><?php } ?>
+<?php } else { ?>
 <table summary="Active and upcoming auctions and start times">
 <thead><tr><th>Auction</th><th>Start</th><th>Availability</th><th>Interest and reminder</th></tr></thead><tbody>
 <?php foreach ($auctions as $auction) { $availability = AuctionWorkflow::availability($auction['status'], $auction['starts_at'], $nowUtc); ?>

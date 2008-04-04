@@ -76,9 +76,17 @@ class AuctionWorkflow
         return $this->query($sql . ' ORDER BY starts_at DESC, id DESC', array($pattern, $pattern))->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function bidderAuctions($bidderId)
+    public function bidderAuctions($bidderId, $search = '')
     {
-        return $this->query("SELECT a.id, a.title, a.description, a.status, a.starts_at, i.auction_id AS interest_auction_id, i.reminder_requested FROM auctions a LEFT JOIN auction_interests i ON i.auction_id = a.id AND i.bidder_id = ? WHERE a.status <> 'closed' ORDER BY a.starts_at DESC, a.id DESC", array($bidderId))->fetchAll(PDO::FETCH_ASSOC);
+        $sql = "SELECT a.id, a.title, a.description, a.status, a.starts_at, i.auction_id AS interest_auction_id, i.reminder_requested FROM auctions a LEFT JOIN auction_interests i ON i.auction_id = a.id AND i.bidder_id = ? WHERE a.status <> 'closed'";
+        $parameters = array($bidderId);
+        if ($search !== '') {
+            $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
+            $sql .= " AND (a.title LIKE ? ESCAPE '=' OR a.description LIKE ? ESCAPE '=')";
+            $parameters[] = $pattern;
+            $parameters[] = $pattern;
+        }
+        return $this->query($sql . ' ORDER BY a.starts_at DESC, a.id DESC', $parameters)->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function auction($id)
