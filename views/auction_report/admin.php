@@ -1,5 +1,13 @@
 <h2>Auction report</h2>
 <p><a href="admin_auctions.php">Manage auctions</a> | <a href="admin_bids.php">Bids and sales</a></p>
+<form action="admin_auction_report.php" method="get">
+<label for="auction_id">Auction</label>
+<select name="auction_id" id="auction_id">
+<option value="">All auctions</option>
+<?php foreach ($auctions as $auction) { ?><option value="<?php echo auction_h($auction['id']); ?>"<?php if ((string)$auction['id'] === $selectedAuction) { ?> selected="selected"<?php } ?>><?php echo auction_h($auction['title'] . ' (#' . $auction['id'] . ')'); ?></option><?php } ?>
+</select>
+<input type="submit" value="Show report" />
+</form>
 <p>Listed items are auction items whose status is not withdrawn. Stock value is the sum of their reserves; an item with no reserve contributes zero. Sold items are listed items with sold status; sale values come from their accepted bids.</p>
 <h3>Summary</h3>
 <ul>
