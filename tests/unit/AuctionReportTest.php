@@ -5,9 +5,16 @@ require_once dirname(__FILE__) . '/../../includes/auction_init.php';
 class AuctionReportTestDatabase
 {
     var $sql = '';
+    var $parameters = array();
     function prepare($sql) { $this->sql = $sql; return $this; }
-    function execute($values) {}
-    function fetch($mode) { return array(); }
+    function execute($values) { $this->parameters = $values; }
+    function fetch($mode)
+    {
+        if ($this->sql === 'SELECT id FROM auctions WHERE id = ?') {
+            return $this->parameters === array('2') ? array('id' => '2') : false;
+        }
+        return array();
+    }
     function fetchAll($mode) { return array(); }
 }
 
@@ -49,8 +56,52 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $this->assertTrue(strpos($db->sql, "status <> 'withdrawn'") === false);
     }
 
+    function testAuctionScopeAppliesToEverySectionAndCanBeReset()
+    {
+        $db = new AuctionReportTestDatabase();
+        $report = new AuctionReport($db);
+        $methods = array('summary', 'topSales', 'highestBids', 'bidHistory');
+        foreach ($methods as $method) {
+            $report->$method();
+            $this->assertTrue(strpos($db->sql, 'ai.auction_id = ?') === false);
+            $this->assertEquals(array(), $db->parameters);
+        }
+        $report->selectAuction('2');
+        foreach ($methods as $method) {
+            $report->$method();
+            $this->assertTrue(strpos($db->sql, 'ai.auction_id = ?') !== false);
+            $this->assertEquals(array('2'), $db->parameters);
+        }
+        $report->topSales();
+        $this->assertTrue(strpos($db->sql, 'ai.auction_id = ? ORDER BY') !== false);
+        $report->selectAuction('');
+        foreach ($methods as $method) {
+            $report->$method();
+            $this->assertTrue(strpos($db->sql, 'ai.auction_id = ?') === false);
+            $this->assertEquals(array(), $db->parameters);
+        }
+    }
+
+    function testInvalidOrUnknownAuctionSelectionsAreRejected()
+    {
+        $db = new AuctionReportTestDatabase();
+        $report = new AuctionReport($db);
+        $invalid = array(array('2'), '0', '01', '-1', '2 OR 1=1', '4294967296', '3');
+        foreach ($invalid as $id) {
+            $rejected = false;
+            try {
+                $report->selectAuction($id);
+            } catch (InvalidArgumentException $exception) {
+                $rejected = true;
+            }
+            $this->assertTrue($rejected);
+        }
+    }
+
     function testReportEscapesPrivateHistoryAndLabelsUndefinedRatio()
     {
+        $auctions = array(array('id' => '2', 'title' => '<Selected>'), array('id' => '3', 'title' => 'Other'));
+        $selectedAuction = '2';
         $summary = array('listed_count' => '1', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'missing_accepted_count' => '0');
         $topSales = array();
         $highestBids = array(array('id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'bid_id' => null));
@@ -63,5 +114,7 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $this->assertTrue(strpos($html, '&lt;script&gt;') !== false);
         $this->assertTrue(strpos($html, '&lt;Alice&gt;') !== false);
         $this->assertTrue(strpos($html, '<script>') === false);
+        $this->assertTrue(strpos($html, '<option value="2" selected="selected">&lt;Selected&gt; (#2)</option>') !== false);
+        $this->assertTrue(strpos($html, '<option value="">All auctions</option>') !== false);
     }
 }
