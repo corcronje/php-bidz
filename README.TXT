@@ -120,7 +120,9 @@ equipment and private image management, public auction browsing, auction/lot
 management, interest registration, transactional bidding and acceptance, and
 a persistent mail queue with a CLI worker. The administrator auction report is
 linked from Manage auctions and requires an active administrator on each
-request. It covers all auctions: listed means an auction item whose status is
+request. It covers all auctions by default; the auction selector restricts all
+report sections to one auction, including closed auctions. Invalid or unknown
+auction IDs are rejected. Listed means an auction item whose status is
 not withdrawn; stock is the sum of listed reserves, with no reserve counted as
 zero. Sold means listed with sold status; sales use the accepted bid, not
 necessarily the highest historical bid. A warning identifies sold items with
