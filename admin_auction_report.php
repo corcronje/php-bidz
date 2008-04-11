@@ -5,6 +5,16 @@ require_once dirname(__FILE__) . '/classes/AuctionReport.php';
 try {
     Auth::requireAdmin();
     $report = new AuctionReport(Database::getConnection());
+    $selectedAuction = array_key_exists('auction_id', $_GET) ? $_GET['auction_id'] : null;
+    try {
+        $report->selectAuction($selectedAuction);
+    } catch (InvalidArgumentException $exception) {
+        header('HTTP/1.1 400 Bad Request');
+        $errorMessage = $exception->getMessage();
+        require dirname(__FILE__) . '/views/layout/error.php';
+        exit;
+    }
+    $auctions = $report->auctions();
     $summary = $report->summary();
     $topSales = $report->topSales();
     $highestBids = $report->highestBids();

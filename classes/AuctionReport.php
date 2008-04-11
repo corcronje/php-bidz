@@ -2,34 +2,63 @@
 class AuctionReport
 {
     private $db;
+    private $auctionId = null;
 
     public function __construct($db) { $this->db = $db; }
 
-    private function query($sql)
+    private function query($sql, $parameters = array())
     {
         $statement = $this->db->prepare($sql);
-        $statement->execute(array());
+        $statement->execute($parameters);
         return $statement;
+    }
+
+    public function auctions()
+    {
+        return $this->query('SELECT id, title FROM auctions ORDER BY title, id')->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function selectAuction($id)
+    {
+        if ($id === null || $id === '') {
+            $this->auctionId = null;
+            return;
+        }
+        if (!is_string($id) || !AuctionWorkflow::positiveId($id) ||
+            !$this->query('SELECT id FROM auctions WHERE id = ?', array($id))->fetch(PDO::FETCH_ASSOC)) {
+            throw new InvalidArgumentException('Invalid auction selection.');
+        }
+        $this->auctionId = $id;
+    }
+
+    private function scope($prefix)
+    {
+        return $this->auctionId === null ? '' : $prefix . ' ai.auction_id = ?';
+    }
+
+    private function scopeParameters()
+    {
+        return $this->auctionId === null ? array() : array($this->auctionId);
     }
 
     public function summary()
     {
-        return $this->query("SELECT COUNT(*) AS listed_count, COALESCE(SUM(ai.reserve_cents), 0) AS stock_cents, COALESCE(SUM(CASE WHEN ai.status = 'sold' THEN 1 ELSE 0 END), 0) AS sold_count, COALESCE(SUM(CASE WHEN ai.status = 'sold' THEN b.amount_cents ELSE 0 END), 0) AS sale_cents, COALESCE(SUM(CASE WHEN ai.status = 'sold' AND b.id IS NULL THEN 1 ELSE 0 END), 0) AS missing_accepted_count FROM auction_items ai LEFT JOIN bids b ON b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id WHERE ai.status <> 'withdrawn'")->fetch(PDO::FETCH_ASSOC);
+        return $this->query("SELECT COUNT(*) AS listed_count, COALESCE(SUM(ai.reserve_cents), 0) AS stock_cents, COALESCE(SUM(CASE WHEN ai.status = 'sold' THEN 1 ELSE 0 END), 0) AS sold_count, COALESCE(SUM(CASE WHEN ai.status = 'sold' THEN b.amount_cents ELSE 0 END), 0) AS sale_cents, COALESCE(SUM(CASE WHEN ai.status = 'sold' AND b.id IS NULL THEN 1 ELSE 0 END), 0) AS missing_accepted_count FROM auction_items ai LEFT JOIN bids b ON b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id WHERE ai.status <> 'withdrawn'" . $this->scope(' AND'), $this->scopeParameters())->fetch(PDO::FETCH_ASSOC);
     }
 
     public function topSales()
     {
-        return $this->query("SELECT ai.id, a.title AS auction_title, l.lot_number, e.title AS item_title, b.amount_cents FROM auction_items ai JOIN bids b ON b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id WHERE ai.status = 'sold' ORDER BY b.amount_cents DESC, ai.id ASC LIMIT 10")->fetchAll(PDO::FETCH_ASSOC);
+        return $this->query("SELECT ai.id, a.title AS auction_title, l.lot_number, e.title AS item_title, b.amount_cents FROM auction_items ai JOIN bids b ON b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id WHERE ai.status = 'sold'" . $this->scope(' AND') . ' ORDER BY b.amount_cents DESC, ai.id ASC LIMIT 10', $this->scopeParameters())->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function highestBids()
     {
-        return $this->query('SELECT ai.id, ai.status, a.title AS auction_title, l.lot_number, e.title AS item_title, b.id AS bid_id, b.amount_cents, b.bidder_id, b.placed_at FROM auction_items ai JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id LEFT JOIN bids b ON b.id = (SELECT b2.id FROM bids b2 WHERE b2.auction_item_id = ai.id ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1) ORDER BY ai.id ASC')->fetchAll(PDO::FETCH_ASSOC);
+        return $this->query('SELECT ai.id, ai.status, a.title AS auction_title, l.lot_number, e.title AS item_title, b.id AS bid_id, b.amount_cents, b.bidder_id, b.placed_at FROM auction_items ai JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id LEFT JOIN bids b ON b.id = (SELECT b2.id FROM bids b2 WHERE b2.auction_item_id = ai.id ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1)' . $this->scope(' WHERE') . ' ORDER BY ai.id ASC', $this->scopeParameters())->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function bidHistory()
     {
-        return $this->query('SELECT ai.id AS item_id, ai.status, a.title AS auction_title, l.lot_number, e.title AS item_title, b.id AS bid_id, b.amount_cents, b.placed_at, u.id AS bidder_id, u.first_name, u.last_name, u.email FROM bids b JOIN auction_items ai ON ai.id = b.auction_item_id JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id JOIN users u ON u.id = b.bidder_id ORDER BY b.placed_at DESC, b.id DESC')->fetchAll(PDO::FETCH_ASSOC);
+        return $this->query('SELECT ai.id AS item_id, ai.status, a.title AS auction_title, l.lot_number, e.title AS item_title, b.id AS bid_id, b.amount_cents, b.placed_at, u.id AS bidder_id, u.first_name, u.last_name, u.email FROM bids b JOIN auction_items ai ON ai.id = b.auction_item_id JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id JOIN users u ON u.id = b.bidder_id' . $this->scope(' WHERE') . ' ORDER BY b.placed_at DESC, b.id DESC', $this->scopeParameters())->fetchAll(PDO::FETCH_ASSOC);
     }
 
     private static function digits($value)
