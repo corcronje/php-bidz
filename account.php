@@ -9,6 +9,7 @@ try {
         $workflow = new AuctionWorkflow(Database::getConnection());
         $searchText = auction_input($_GET, 'search');
         $auctions = $workflow->bidderAuctions($user['id'], $searchText);
+        $bidHistory = $workflow->bidderBidHistory($user['id']);
         $nowUtc = gmdate('Y-m-d H:i:s');
     }
 } catch (Exception $e) {
