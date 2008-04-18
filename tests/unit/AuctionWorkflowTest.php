@@ -100,6 +100,26 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertContains('ORDER BY a.starts_at DESC, a.id DESC', $db->sql);
     }
 
+    public function testBidHistoryIsPreparedAndLimitedToTheRequestedBidder()
+    {
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $this->assertEquals(array(), $workflow->bidderBidHistory('17'));
+        $this->assertEquals(array('17'), $db->parameters);
+        $this->assertContains('WHERE b.bidder_id = ? ORDER BY b.placed_at DESC, b.id DESC', $db->sql);
+        $this->assertContains('JOIN auction_items ai ON ai.id = b.auction_item_id', $db->sql);
+        $this->assertContains('JOIN auctions a ON a.id = ai.auction_id', $db->sql);
+        $this->assertContains('JOIN lots l ON l.id = ai.lot_id', $db->sql);
+        $this->assertContains('JOIN equipment_items e ON e.id = ai.equipment_item_id', $db->sql);
+        $this->assertContains('SELECT a.id AS auction_id, a.title AS auction_title, l.lot_number, l.title AS lot_title, e.title AS item_title, b.amount_cents, b.placed_at FROM bids b', $db->sql);
+        $this->assertNotContains('reserve', $db->sql);
+        $this->assertNotContains('users', $db->sql);
+        $this->assertNotContains('status', $db->sql);
+        $workflow->bidderBidHistory("17 OR 1=1");
+        $this->assertEquals(array("17 OR 1=1"), $db->parameters);
+        $this->assertNotContains('17 OR 1=1', $db->sql);
+    }
+
     public function testInterestRequiresFutureNonClosedAuctionAndCanUpdatePreference()
     {
         $db = new AuctionTestDatabase();

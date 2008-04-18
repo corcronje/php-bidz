@@ -17,6 +17,24 @@ patterns with ESCAPE '='. Matching otherwise follows the database collation.
 Closed auctions remain excluded, and each result retains only the signed-in
 bidder's interest and reminder fields. The search value is HTML-escaped in
 the form and no-results message; Clear search returns to the full list.
+The bidder account also has a read-only "Your bid history" section, independent
+of the auction search. It lists every bid by the signed-in bidder, including
+bids in closed auctions, newest first (bid ID descending breaks timestamp
+ties). Each row shows the public auction link, lot number/title, item title,
+the bidder's own amount in ZAR, and the bid time explicitly in UTC. Amounts
+use string-based cents formatting, avoiding floating-point or native integer
+overflow. No winning-bid or sale status is implied. An empty history shows
+"You have not placed any bids yet."
+
+The history query binds the authenticated user's ID in WHERE b.bidder_id = ?;
+no request-supplied bidder ID is used. It selects only the displayed public
+labels, auction ID, own bid amount and timestamp, not user contact data or
+private reserves. All displayed values are HTML-escaped. Administrators do
+not receive this section. No schema change is needed; the existing bids,
+auction_items, auctions, lots and equipment_items tables are required.
+History is intentionally unpaginated for this minimal implementation, and
+auction/lot/item titles reflect their current values, not historical snapshots.
+
 Administrators retain
 administration links for bidders, equipment, auctions/lots, bids/sales and
 reports instead of the bidder auction list. See AUCTION-WORKFLOW.TXT for
@@ -66,5 +84,8 @@ the session ID and replaces its CSRF token.
 When the terms text in views/terms.php changes, update ACCOUNT_TERMS_VERSION in
 includes/account_helpers.php. The version and UTC acceptance time are stored
 on registration. PHPUnit 3-style account and search rendering tests are in
-tests/AccountTest.php; bidder search query tests are in
-tests/unit/AuctionWorkflowTest.php.
+tests/AccountTest.php; bidder search and bid-history query tests are in
+tests/unit/AuctionWorkflowTest.php. Bid-history rendering and empty-state
+tests are also in tests/AccountTest.php. These additions use PHP 5.2-era
+syntax and PHPUnit_Framework_TestCase; current PHPUnit releases do not
+support that legacy API without adaptation.

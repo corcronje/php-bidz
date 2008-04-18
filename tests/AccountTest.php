@@ -183,7 +183,7 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertEquals('&lt;script&gt;&quot;&#039;', account_escape('<script>"\''));
     }
 
-    function renderAccount($user, $auctions, $nowUtc, $searchText = '')
+    function renderAccount($user, $auctions, $nowUtc, $searchText = '', $bidHistory = array())
     {
         $csrf = 'token';
         ob_start();
@@ -232,11 +232,36 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertNotContains($search, $html);
     }
 
+    function testBidHistoryEscapesPublicLabelsAndDisplaysOwnAmountAndUtcTime()
+    {
+        $user = array('first_name' => 'A', 'last_name' => 'Bidder', 'role' => 'bidder');
+        $history = array(array('auction_id' => '7', 'auction_title' => '<Closed auction>',
+            'lot_number' => '<1>', 'lot_title' => 'Lot & title', 'item_title' => '<Excavator>',
+            'amount_cents' => '18446744073709551615', 'placed_at' => '2026-01-01 09:30:15',
+            'email' => 'other@example.com', 'phone' => 'private-phone', 'reserve_cents' => '87654321'));
+        $html = $this->renderAccount($user, array(), '2026-01-01 10:00:00', 'unrelated search', $history);
+        $this->assertContains('Your bid history', $html);
+        $this->assertContains('auction_detail.php?id=7', $html);
+        $this->assertContains('&lt;Closed auction&gt;', $html);
+        $this->assertContains('&lt;1&gt; - Lot &amp; title', $html);
+        $this->assertContains('&lt;Excavator&gt;', $html);
+        $this->assertContains('Your bid (ZAR)', $html);
+        $this->assertContains('R 184,467,440,737,095,516.15', $html);
+        $this->assertContains('2026-01-01 09:30:15 UTC', $html);
+        $this->assertNotContains('<Closed auction>', $html);
+        $this->assertNotContains('<Excavator>', $html);
+        $this->assertNotContains('other@example.com', $html);
+        $this->assertNotContains('private-phone', $html);
+        $this->assertNotContains('87654321', $html);
+        $this->assertNotContains('bid.php', $html);
+    }
+
     function testAccountEmptyStateAndAdministratorLinks()
     {
         $user = array('first_name' => 'A', 'last_name' => 'User', 'role' => 'bidder');
         $html = $this->renderAccount($user, array(), '2026-01-01 10:00:00');
         $this->assertContains('No active or upcoming auctions.', $html);
+        $this->assertContains('You have not placed any bids yet.', $html);
         $user['role'] = 'admin';
         $html = $this->renderAccount($user, array(), '2026-01-01 10:00:00');
         $this->assertContains('admin_bidders.php', $html);
@@ -247,6 +272,8 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertContains('logout.php', $html);
         $this->assertNotContains('Active and upcoming auctions', $html);
         $this->assertNotContains('No active or upcoming auctions.', $html);
+        $this->assertNotContains('Your bid history', $html);
+        $this->assertNotContains('You have not placed any bids yet.', $html);
     }
 
     function testInsertUsesBidderStatusAndAcceptanceTimestamp()

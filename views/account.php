@@ -13,7 +13,10 @@
 <li><a href="admin_bids.php">Manage bids and sales</a></li>
 <li><a href="admin_auction_report.php">Auction report</a></li>
 </ul>
-<?php } elseif ($user['role'] === 'bidder') { require dirname(__FILE__) . '/bidder_auctions.php'; } ?>
+<?php } elseif ($user['role'] === 'bidder') {
+    require dirname(__FILE__) . '/bidder_auctions.php';
+    require dirname(__FILE__) . '/bidder_bid_history.php';
+} ?>
 <form action="logout.php" method="post">
 <input type="hidden" name="csrf" value="<?php echo account_escape($csrf); ?>">
 <button type="submit">Sign out</button>
