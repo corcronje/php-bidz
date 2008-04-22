@@ -7,6 +7,11 @@ class AdminBidderController
     function AdminBidderController($model) { $this->model = $model; }
     function __construct($model) { $this->AdminBidderController($model); }
 
+    static function searchTerm($input)
+    {
+        return isset($input['search']) && is_string($input['search']) ? trim($input['search']) : '';
+    }
+
     function validId($id)
     {
         return is_string($id) && preg_match('/^[1-9][0-9]{0,9}$/D', $id);

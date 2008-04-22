@@ -1,12 +1,14 @@
 <?php
 require_once dirname(__FILE__) . '/includes/account_init.php';
 require_once dirname(__FILE__) . '/models/AdminBidder.php';
+require_once dirname(__FILE__) . '/controllers/AdminBidderController.php';
 
 try {
     Auth::requireAdmin();
     header('Cache-Control: no-store, private');
     $bidderModel = new AdminBidder(Database::getConnection());
-    $bidders = $bidderModel->all();
+    $search = AdminBidderController::searchTerm($_GET);
+    $bidders = $bidderModel->all($search);
     $csrf = Csrf::getToken();
 } catch (Exception $e) {
     account_log_exception('admin bidder list', $e);
