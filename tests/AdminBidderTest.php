@@ -137,6 +137,31 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $this->assertNotContains('SET role', $db->calls[3][0]);
     }
 
+    function testSearchNormalizesOnlyStringInput()
+    {
+        $this->assertEquals('', AdminBidderController::searchTerm(array()));
+        $this->assertEquals('', AdminBidderController::searchTerm(array('search' => array('Alice'))));
+        $this->assertEquals('', AdminBidderController::searchTerm(array('search' => '   ')));
+        $this->assertEquals('0', AdminBidderController::searchTerm(array('search' => ' 0 ')));
+        $this->assertEquals('Alice', AdminBidderController::searchTerm(array('search' => ' Alice ')));
+    }
+
+    function testSearchUsesLiteralPreparedPatternsAndScopesAllFieldsToBidders()
+    {
+        $db = new AdminBidderTestDatabase();
+        $model = new AdminBidder($db);
+        $model->all();
+        $model->all("O'Reilly=%_");
+        $model->all('0');
+        $this->assertEquals(array('bidder'), $db->calls[0][1]);
+        $this->assertNotContains(' LIKE ', $db->calls[0][0]);
+        $this->assertContains("WHERE role = ? AND (first_name LIKE ? ESCAPE '=' OR last_name LIKE ? ESCAPE '=' OR email LIKE ? ESCAPE '=') ORDER BY last_name, first_name, id", $db->calls[1][0]);
+        $this->assertNotContains("O'Reilly", $db->calls[1][0]);
+        $pattern = "%O'Reilly===%=_%";
+        $this->assertEquals(array('bidder', $pattern, $pattern, $pattern), $db->calls[1][1]);
+        $this->assertEquals(array('bidder', '%0%', '%0%', '%0%'), $db->calls[2][1]);
+    }
+
     function testBlockingRevokesAnExistingSessionOnNextLookup()
     {
         $_SESSION = array('account_csrf' => 'token', 'account_user_id' => 1);
@@ -158,12 +183,56 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $bidder['is_blocked'] = '0';
         $bidders = array($bidder);
         $csrf = 'token';
+        $search = '';
         ob_start();
         require dirname(__FILE__) . '/../views/admin_bidders.php';
         $html = ob_get_clean();
         $this->assertNotContains('<script>', $html);
         $this->assertContains('&lt;script&gt;', $html);
         $this->assertContains('&quot; onmouseover=&quot;bad', $html);
+    }
+
+    function testSearchViewEscapesQueryAndPreservesActions()
+    {
+        $bidder = $this->input();
+        $bidder['id'] = '1';
+        $bidder['is_blocked'] = '0';
+        $blocked = $bidder;
+        $blocked['id'] = '2';
+        $blocked['is_blocked'] = '1';
+        $bidders = array($bidder, $blocked);
+        $csrf = 'token';
+        $search = '"><script>alert(1)</script>';
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin_bidders.php';
+        $html = ob_get_clean();
+        $this->assertContains('method="get"', $html);
+        $this->assertContains('value="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"', $html);
+        $this->assertNotContains('<script>', $html);
+        $this->assertContains('href="admin_bidders.php">Clear search</a>', $html);
+        $this->assertContains('admin_bidder_edit.php?id=1', $html);
+        $this->assertContains('admin_bidder_edit.php?id=2', $html);
+        $this->assertContains('action="admin_bidder_status.php" method="post"', $html);
+        $this->assertContains('>Block</button>', $html);
+        $this->assertContains('>Reinstate</button>', $html);
+    }
+
+    function testSearchAndEmptyListHaveUsefulEmptyStates()
+    {
+        $bidders = array();
+        $csrf = 'token';
+        $search = 'missing';
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin_bidders.php';
+        $html = ob_get_clean();
+        $this->assertContains('No bidders match your search.', $html);
+        $this->assertContains('href="admin_bidders.php">Clear search</a>', $html);
+        $search = '';
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin_bidders.php';
+        $html = ob_get_clean();
+        $this->assertContains('No bidders found.', $html);
+        $this->assertNotContains('Clear search</a>', $html);
     }
 
     function testProvisioningCommitsHashAndRefusesExistingAdmin()
