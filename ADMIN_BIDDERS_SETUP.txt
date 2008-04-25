@@ -33,3 +33,10 @@ collation and unique index. Blocking takes effect on the bidder's next request,
 when the account authentication helper reloads their status. Reinstatement
 allows them to sign in again; it does not restore a revoked session. Keep
 server logs and backups restricted as they may contain sensitive information.
+
+Use the search form on the bidder list to find partial first names, last names
+or email addresses. Leading and trailing whitespace is ignored; %, _ and = are
+treated literally. Matching follows the database collation. Clear search
+returns to the full bidder list. Search terms appear in the URL and may be
+stored in browser history or server logs, so avoid sensitive queries on shared
+devices and restrict access to logs.

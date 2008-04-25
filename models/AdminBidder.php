@@ -16,9 +16,18 @@ class AdminBidder
         return $statement;
     }
 
-    function all()
+    function all($search = '')
     {
-        $statement = $this->query("SELECT id, first_name, last_name, email, company, phone, address_line1, address_line2, city, region, postal_code, country, is_blocked FROM users WHERE role = ? ORDER BY last_name, first_name, id", array('bidder'));
+        $sql = "SELECT id, first_name, last_name, email, company, phone, address_line1, address_line2, city, region, postal_code, country, is_blocked FROM users WHERE role = ?";
+        $parameters = array('bidder');
+        if ($search !== '') {
+            $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
+            $sql .= " AND (first_name LIKE ? ESCAPE '=' OR last_name LIKE ? ESCAPE '=' OR email LIKE ? ESCAPE '=')";
+            $parameters[] = $pattern;
+            $parameters[] = $pattern;
+            $parameters[] = $pattern;
+        }
+        $statement = $this->query($sql . ' ORDER BY last_name, first_name, id', $parameters);
         return $statement->fetchAll(PDO::FETCH_ASSOC);
     }
 

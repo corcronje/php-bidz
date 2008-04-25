@@ -4,7 +4,15 @@
 <body>
 <h1>Bidder management</h1>
 <p><a href="account.php">Account</a></p>
-<?php if (!count($bidders)) { ?><p>No bidders found.</p><?php } ?>
+<form action="admin_bidders.php" method="get">
+<label for="search">Search name or email</label>
+<input type="text" id="search" name="search" value="<?php echo account_escape($search); ?>">
+<button type="submit">Search</button>
+<?php if ($search !== '') { ?><a href="admin_bidders.php">Clear search</a><?php } ?>
+</form>
+<?php if (!count($bidders)) { ?>
+<p><?php echo $search !== '' ? 'No bidders match your search. Clear the search to see all bidders.' : 'No bidders found.'; ?></p>
+<?php } ?>
 <?php foreach ($bidders as $bidder) { ?>
 <section>
 <h2><?php echo account_escape($bidder['first_name'] . ' ' . $bidder['last_name']); ?></h2>
