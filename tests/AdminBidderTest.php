@@ -155,11 +155,11 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $model->all('0');
         $this->assertEquals(array('bidder'), $db->calls[0][1]);
         $this->assertNotContains(' LIKE ', $db->calls[0][0]);
-        $this->assertContains("WHERE role = ? AND (first_name LIKE ? ESCAPE '=' OR last_name LIKE ? ESCAPE '=' OR email LIKE ? ESCAPE '=' OR company LIKE ? ESCAPE '=') ORDER BY last_name, first_name, id", $db->calls[1][0]);
+        $this->assertContains("WHERE role = ? AND (first_name LIKE ? ESCAPE '=' OR last_name LIKE ? ESCAPE '=' OR email LIKE ? ESCAPE '=' OR company LIKE ? ESCAPE '=' OR phone LIKE ? ESCAPE '=') ORDER BY last_name, first_name, id", $db->calls[1][0]);
         $this->assertNotContains("O'Reilly", $db->calls[1][0]);
         $pattern = "%O'Reilly===%=_%";
-        $this->assertEquals(array('bidder', $pattern, $pattern, $pattern, $pattern), $db->calls[1][1]);
-        $this->assertEquals(array('bidder', '%0%', '%0%', '%0%', '%0%'), $db->calls[2][1]);
+        $this->assertEquals(array('bidder', $pattern, $pattern, $pattern, $pattern, $pattern), $db->calls[1][1]);
+        $this->assertEquals(array('bidder', '%0%', '%0%', '%0%', '%0%', '%0%'), $db->calls[2][1]);
     }
 
     function testBlockingRevokesAnExistingSessionOnNextLookup()
