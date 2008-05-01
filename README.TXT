@@ -120,7 +120,9 @@ independent messages.
 The current source includes bidder accounts, administrator bidder management,
 equipment and private image management, public auction browsing, auction/lot
 management, interest registration, transactional bidding and acceptance, and
-a persistent mail queue with a CLI worker. The administrator auction report is
+a persistent mail queue with a CLI worker. Administrator bidder search matches
+partial first name, last name, email, company and phone values. The
+administrator auction report is
 linked from Manage auctions and requires an active administrator on each
 request. It covers all auctions by default; the auction selector restricts all
 report sections to one auction, including closed auctions. Invalid or unknown
