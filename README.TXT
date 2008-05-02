@@ -8,8 +8,10 @@ The initial development target is a small PHP 5.2 and MySQL application with
 separate page entry points, model classes and PHP view templates. JavaScript
 will be an enhancement, not a requirement for using the site.
 
-Development begins on 11 January 2008. The first release target is an
-end-to-end auction workflow for the May 2008 sale season.
+Development begins on 11 January 2008. The MVP delivery window runs from
+May 2008 through November 2009, with the initial target being an end-to-end
+auction workflow for the May 2008 sale season. Reporting updates are planned
+for January through March 2010.
 
 Database setup
 --------------
