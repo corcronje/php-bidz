@@ -46,4 +46,23 @@ class Account
             throw new Exception('Account creation failed.');
         }
     }
+
+    function findPasswordById($id)
+    {
+        $statement = $this->db->prepare('SELECT password_hash FROM users WHERE id = ? AND is_blocked = 0 LIMIT 1');
+        if (!$statement || !$statement->execute(array($id))) {
+            throw new Exception('Password lookup failed.');
+        }
+        return $statement->fetch(PDO::FETCH_ASSOC);
+    }
+
+    function changePassword($id, $oldHash, $newHash)
+    {
+        // Match the verified hash so a concurrent password change is not overwritten.
+        $statement = $this->db->prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ? AND password_hash = ? AND is_blocked = 0');
+        if (!$statement || !$statement->execute(array($newHash, gmdate('Y-m-d H:i:s'), $id, $oldHash))) {
+            throw new Exception('Password update failed.');
+        }
+        return $statement->rowCount() === 1;
+    }
 }

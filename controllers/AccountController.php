@@ -71,6 +71,53 @@ class AccountController
         return array();
     }
 
+    /**
+     * Verify the current password before replacing the account's stored hash.
+     */
+    function changePassword($method, $input)
+    {
+        if ($method !== 'POST') {
+            return array('Password changes require POST.');
+        }
+        if (!Csrf::validate(isset($input['csrf']) ? $input['csrf'] : null)) {
+            return array('Your form expired. Please try again.');
+        }
+        $current = isset($input['current_password']) && is_string($input['current_password']) ? $input['current_password'] : '';
+        $password = isset($input['new_password']) && is_string($input['new_password']) ? $input['new_password'] : '';
+        $confirmation = isset($input['password_confirm']) && is_string($input['password_confirm']) ? $input['password_confirm'] : '';
+        $errors = array();
+        if ($current === '' || strlen($current) > 72 || strpos($current, "\0") !== false) {
+            $errors[] = 'Please provide a valid current password.';
+        }
+        if (strlen($password) < 8 || strlen($password) > 72 || strpos($password, "\0") !== false) {
+            $errors[] = 'New password must be 8 to 72 bytes and contain no NUL characters.';
+        }
+        if ($password !== $confirmation) {
+            $errors[] = 'New passwords do not match.';
+        }
+        if (count($errors)) {
+            return $errors;
+        }
+        try {
+            $user = account_current_user($this->model);
+            if (!$user) {
+                return array('Please sign in again before changing your password.');
+            }
+            $credentials = $this->model->findPasswordById($user['id']);
+            if (!$credentials || !account_password_verify($current, $credentials['password_hash'])) {
+                return array('Current password is incorrect.');
+            }
+            $hash = account_password_hash($password);
+            if (!$this->model->changePassword($user['id'], $credentials['password_hash'], $hash)) {
+                return array('Password was not changed. Please sign in again and retry.');
+            }
+        } catch (Exception $e) {
+            // Database diagnostics can contain bound password hashes; do not log them.
+            return array('Password could not be changed due to a system or database error. Please try again.');
+        }
+        return array();
+    }
+
     function login($input)
     {
         $email = isset($input['email']) && is_string($input['email']) ? trim($input['email']) : '';
