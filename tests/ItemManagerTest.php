@@ -82,6 +82,18 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $this->assertFalse(ItemManager::validateUpload(array('error' => UPLOAD_ERR_PARTIAL), $errors));
         $this->assertEquals(2, count($errors));
     }
+    function testJpegRequiresDetectedTypeAndMime()
+    {
+        $info = array(2 => IMAGETYPE_JPEG, 'mime' => 'image/jpeg');
+        $this->assertTrue(ItemManager::isJpegImageInfo($info));
+        $info['mime'] = 'image/png';
+        $this->assertFalse(ItemManager::isJpegImageInfo($info));
+        unset($info['mime']);
+        $this->assertFalse(ItemManager::isJpegImageInfo($info));
+        $info['mime'] = 'image/jpeg'; $info[2] = IMAGETYPE_PNG;
+        $this->assertFalse(ItemManager::isJpegImageInfo($info));
+        $this->assertFalse(ItemManager::isJpegImageInfo(false));
+    }
     function testMissingImageAllowedOnlyForCleanup()
     {
         $dir = realpath(dirname(__FILE__));

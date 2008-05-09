@@ -16,4 +16,6 @@ Set upload_max_filesize to at least 10M, post_max_size above the total request
 limit you intend to allow (more than 50M for five maximum-size images), and
 max_file_uploads to at least five. The application rejects a request exceeding
 post_max_size and independently limits each JPEG to 10 MB and each item to five
-images. No uploaded image is sent by email.
+images. Upload validation requires the type and MIME reported by getimagesize
+to identify a JPEG; it does not fully decode the image. No uploaded image is
+sent by email.

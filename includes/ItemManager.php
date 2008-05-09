@@ -55,6 +55,13 @@ class ItemManager
         return $max > 0 && is_numeric($length) && (float) $length > $max;
     }
 
+    static function isJpegImageInfo($info)
+    {
+        // Both the detected type and MIME must identify the uploaded file as JPEG.
+        return is_array($info) && isset($info[2]) && $info[2] == IMAGETYPE_JPEG
+            && isset($info['mime']) && $info['mime'] === 'image/jpeg';
+    }
+
     static function validateUpload($file, &$errors)
     {
         if (!is_array($file) || !isset($file['error']) || is_array($file['error'])) {
@@ -74,7 +81,7 @@ class ItemManager
             $errors[] = 'Images must be at most 10 MB.'; return false;
         }
         $info = @getimagesize($file['tmp_name']);
-        if ($info === false || !isset($info[2]) || $info[2] != IMAGETYPE_JPEG) {
+        if (!self::isJpegImageInfo($info)) {
             $errors[] = 'Only JPEG images are allowed.'; return false;
         }
         if (!isset($file['name']) || !is_string($file['name'])) { $errors[] = 'Invalid image filename.'; return false; }
