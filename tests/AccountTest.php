@@ -9,6 +9,10 @@ class AccountTestModel
     var $user = false;
     var $created = false;
     var $fail = false;
+    var $changed = false;
+    var $passwordLookupId = null;
+    var $updateResult = true;
+    var $failUpdate = false;
 
     function findByEmail($email)
     {
@@ -33,6 +37,21 @@ class AccountTestModel
         }
         $this->created = array($data, $hash, $version);
     }
+
+    function findPasswordById($id)
+    {
+        $this->passwordLookupId = $id;
+        return $this->user;
+    }
+
+    function changePassword($id, $oldHash, $newHash)
+    {
+        if ($this->failUpdate) {
+            throw new Exception('Sensitive database diagnostics: ' . $newHash);
+        }
+        $this->changed = array($id, $oldHash, $newHash);
+        return $this->updateResult;
+    }
 }
 
 class AccountTestStatement
@@ -40,6 +59,7 @@ class AccountTestStatement
     var $parameters;
     var $success = true;
     var $row = false;
+    var $affectedRows = 1;
 
     function execute($parameters)
     {
@@ -50,6 +70,11 @@ class AccountTestStatement
     function fetch($mode)
     {
         return $this->row;
+    }
+
+    function rowCount()
+    {
+        return $this->affectedRows;
     }
 }
 
@@ -183,6 +208,164 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertEquals('&lt;script&gt;&quot;&#039;', account_escape('<script>"\''));
     }
 
+    function passwordChangeInput()
+    {
+        $_SESSION = array('account_user_id' => 7, 'account_csrf' => 'password-token');
+        return array('csrf' => 'password-token', 'current_password' => 'correct horse',
+            'new_password' => 'new password', 'password_confirm' => 'new password',
+            'id' => 999, 'account_user_id' => 999);
+    }
+
+    function testPasswordChangeUsesSessionAccountAndAcceptsByteBoundariesWithoutTrimming()
+    {
+        $input = $this->passwordChangeInput();
+        $model = new AccountTestModel();
+        $model->user = array('id' => 7, 'is_blocked' => '0',
+            'password_hash' => account_password_hash($input['current_password']));
+        $controller = new AccountController($model);
+        $passwords = array(' new pw ', str_repeat("\xc3\xa9", 36));
+        foreach ($passwords as $password) {
+            $input['new_password'] = $password;
+            $input['password_confirm'] = $password;
+            $oldHash = $model->user['password_hash'];
+            $this->assertEquals(array(), $controller->changePassword('POST', $input));
+            $this->assertEquals(7, $model->passwordLookupId);
+            $this->assertEquals(7, $model->changed[0]);
+            $this->assertEquals($oldHash, $model->changed[1]);
+            $this->assertTrue(account_password_verify($password, $model->changed[2]));
+            $this->assertFalse(account_password_verify($input['current_password'], $model->changed[2]));
+            $model->user['password_hash'] = $model->changed[2];
+            $input['current_password'] = $password;
+        }
+    }
+
+    function testPasswordChangeRejectsInvalidFieldsBeforePasswordLookup()
+    {
+        $base = $this->passwordChangeInput();
+        $model = new AccountTestModel();
+        $controller = new AccountController($model);
+        $cases = array(
+            array('current_password', ''), array('current_password', array('bad')),
+            array('current_password', str_repeat('x', 73)), array('current_password', "old\0password"),
+            array('new_password', ''), array('new_password', '1234567'),
+            array('new_password', str_repeat('x', 73)),
+            array('new_password', str_repeat("\xc3\xa9", 37)),
+            array('new_password', "new\0password"), array('new_password', array('bad')),
+            array('password_confirm', array('bad')), array('password_confirm', 'mismatch')
+        );
+        foreach ($cases as $case) {
+            $input = $base;
+            $input[$case[0]] = $case[1];
+            if ($case[0] === 'new_password') {
+                $input['password_confirm'] = $case[1];
+            }
+            $this->assertTrue(count($controller->changePassword('POST', $input)) > 0);
+        }
+        foreach (array('current_password', 'new_password', 'password_confirm') as $field) {
+            $input = $base;
+            unset($input[$field]);
+            $this->assertTrue(count($controller->changePassword('POST', $input)) > 0);
+        }
+        $this->assertNull($model->passwordLookupId);
+        $this->assertFalse($model->changed);
+    }
+
+    function testPasswordChangeRequiresPostCsrfAndActiveSession()
+    {
+        $input = $this->passwordChangeInput();
+        $model = new AccountTestModel();
+        $controller = new AccountController($model);
+        $this->assertTrue(count($controller->changePassword('GET', $input)) > 0);
+        foreach (array(null, 'wrong-token', array('password-token')) as $token) {
+            $input['csrf'] = $token;
+            $this->assertTrue(count($controller->changePassword('POST', $input)) > 0);
+        }
+        $input['csrf'] = 'password-token';
+        unset($_SESSION['account_user_id']);
+        $this->assertTrue(count($controller->changePassword('POST', $input)) > 0);
+        $_SESSION['account_user_id'] = 7;
+        $model->user = array('id' => 7, 'is_blocked' => '1');
+        $this->assertTrue(count($controller->changePassword('POST', $input)) > 0);
+        $this->assertFalse(isset($_SESSION['account_user_id']));
+        $this->assertNull($model->passwordLookupId);
+        $this->assertFalse($model->changed);
+    }
+
+    function testPasswordChangeRejectsWrongPasswordAndReportsWriteFailure()
+    {
+        $input = $this->passwordChangeInput();
+        $model = new AccountTestModel();
+        $model->user = array('id' => 7, 'is_blocked' => '0',
+            'password_hash' => account_password_hash('correct horse'));
+        $controller = new AccountController($model);
+        $input['current_password'] = 'wrong password';
+        $this->assertEquals(array('Current password is incorrect.'), $controller->changePassword('POST', $input));
+        $this->assertFalse($model->changed);
+        $input['current_password'] = 'correct horse';
+        $model->updateResult = false;
+        $this->assertTrue(count($controller->changePassword('POST', $input)) > 0);
+        $model->failUpdate = true;
+        $errors = $controller->changePassword('POST', $input);
+        $this->assertContains('system or database error', $errors[0]);
+        $this->assertNotContains('Sensitive', $errors[0]);
+        $this->assertNotContains('$2a$', $errors[0]);
+        $model->fail = true;
+        $errors = $controller->changePassword('POST', $input);
+        $this->assertContains('system or database error', $errors[0]);
+    }
+
+    function testPasswordChangeQueriesAreScopedAndDetectConcurrentChanges()
+    {
+        $db = new AccountTestDatabase();
+        $model = new Account($db);
+        $model->findPasswordById(7);
+        $this->assertContains('WHERE id = ? AND is_blocked = 0', $db->sql);
+        $this->assertEquals(array(7), $db->statement->parameters);
+        $before = gmdate('Y-m-d H:i:s');
+        $this->assertTrue($model->changePassword(7, 'old hash', 'new hash'));
+        $after = gmdate('Y-m-d H:i:s');
+        $this->assertContains('SET password_hash = ?, updated_at = ?', $db->sql);
+        $this->assertContains('WHERE id = ? AND password_hash = ? AND is_blocked = 0', $db->sql);
+        $parameters = $db->statement->parameters;
+        $this->assertEquals('new hash', $parameters[0]);
+        $this->assertTrue($parameters[1] >= $before && $parameters[1] <= $after);
+        $this->assertEquals(7, $parameters[2]);
+        $this->assertEquals('old hash', $parameters[3]);
+        $db->statement->affectedRows = 0;
+        $this->assertFalse($model->changePassword(7, 'old hash', 'new hash'));
+        $db->statement->success = false;
+        try {
+            $model->changePassword(7, 'old hash', 'new hash');
+            $this->fail('Expected password update failure');
+        } catch (Exception $e) {
+            $this->assertEquals('Password update failed.', $e->getMessage());
+        }
+    }
+
+    function testPasswordChangeFormShowsMessagesEscapesOutputAndNeverRepopulatesPasswords()
+    {
+        $csrf = '<token>';
+        $errors = array('<error>');
+        $success = true;
+        $input = $this->passwordChangeInput();
+        $input['current_password'] = 'private-current-sentinel';
+        $input['new_password'] = 'private-new-sentinel';
+        $input['password_confirm'] = 'private-confirmation-sentinel';
+        $_POST = $input;
+        ob_start();
+        require dirname(__FILE__) . '/../views/change_password.php';
+        $html = ob_get_clean();
+        $_POST = array();
+        $this->assertContains('Your password has been changed.', $html);
+        $this->assertContains('&lt;error&gt;', $html);
+        $this->assertContains('name="csrf" value="&lt;token&gt;"', $html);
+        $this->assertContains('action="change_password.php" method="post"', $html);
+        foreach (array('current_password', 'new_password', 'password_confirm') as $field) {
+            $this->assertContains('name="' . $field . '"', $html);
+            $this->assertNotContains($input[$field], $html);
+        }
+    }
+
     function renderAccount($user, $auctions, $nowUtc, $searchText = '', $bidHistory = array())
     {
         $csrf = 'token';
@@ -270,6 +453,7 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertContains('admin_bids.php', $html);
         $this->assertContains('admin_auction_report.php', $html);
         $this->assertContains('logout.php', $html);
+        $this->assertContains('change_password.php', $html);
         $this->assertNotContains('Active and upcoming auctions', $html);
         $this->assertNotContains('No active or upcoming auctions.', $html);
         $this->assertNotContains('Your bid history', $html);

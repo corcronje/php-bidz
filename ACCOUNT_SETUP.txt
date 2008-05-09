@@ -26,6 +26,27 @@ use string-based cents formatting, avoiding floating-point or native integer
 overflow. No winning-bid or sale status is implied. An empty history shows
 "You have not placed any bids yet."
 
+Signed-in bidders and administrators can follow "Change password" from
+account.php to change_password.php. The form requires the current password,
+a new password and matching confirmation. Changes require POST and the
+existing session CSRF token. Passwords are not trimmed: the new password must
+be 8 to 72 bytes (not characters), with no NUL bytes, matching registration.
+Missing, non-string, overlong or NUL-containing current passwords are rejected.
+The current password is verified using the existing bcrypt helper.
+
+The account ID comes only from the authenticated session, never form input.
+Status is rechecked and the update is restricted to that active account and
+its previously verified hash; concurrent password changes or blocking cannot
+be reported as a successful update. Only password_hash and updated_at change.
+Success and validation/system errors are explicit, and password inputs are
+always rendered empty. Password-change exceptions are deliberately not logged:
+database diagnostics could contain bound hashes. No password or hash is shown.
+No reset/email flow, schema migration or new PHP dependency is introduced.
+The existing Blowfish crypt and /dev/urandom requirements below still apply.
+Existing signed-in sessions remain active; this minimal feature does not
+implement global session revocation. A successful POST is rendered directly;
+refreshing/resubmitting with the old current password will fail verification.
+
 The history query binds the authenticated user's ID in WHERE b.bidder_id = ?;
 no request-supplied bidder ID is used. It selects only the displayed public
 labels, auction ID, own bid amount and timestamp, not user contact data or
@@ -89,3 +110,7 @@ tests/unit/AuctionWorkflowTest.php. Bid-history rendering and empty-state
 tests are also in tests/AccountTest.php. These additions use PHP 5.2-era
 syntax and PHPUnit_Framework_TestCase; current PHPUnit releases do not
 support that legacy API without adaptation.
+Focused password-change tests in tests/AccountTest.php cover session scoping,
+POST/CSRF, blocked/missing sessions, current-password verification, byte
+boundaries, malformed input, database/concurrent-update failures and safe
+form rendering.

@@ -4,6 +4,7 @@
 <body>
 <h1>Account</h1>
 <p>Welcome, <?php echo account_escape($user['first_name'] . ' ' . $user['last_name']); ?>.</p>
+<p><a href="change_password.php">Change password</a></p>
 <?php if ($user['role'] === 'admin') { ?>
 <h2>Administration</h2>
 <ul>
