@@ -1,9 +1,11 @@
 <?php
 require_once dirname(__FILE__) . '/Money.php';
+require_once dirname(__FILE__) . '/AuctionWorkflow.php';
 
 class Bidding
 {
     private $db;
+    private $auctionId = null;
 
     public function __construct($db) { $this->db = $db; }
 
@@ -12,6 +14,24 @@ class Bidding
         $statement = $this->db->prepare($sql);
         $statement->execute($values);
         return $statement;
+    }
+
+    public function auctions()
+    {
+        return $this->query('SELECT id, title FROM auctions ORDER BY title, id', array())->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function selectAuction($id)
+    {
+        if ($id === null || $id === '') {
+            $this->auctionId = null;
+            return;
+        }
+        if (!is_string($id) || !AuctionWorkflow::positiveId($id) ||
+            !$this->query('SELECT id FROM auctions WHERE id = ?', array($id))->fetch(PDO::FETCH_ASSOC)) {
+            throw new InvalidArgumentException('Invalid auction selection.');
+        }
+        $this->auctionId = $id;
     }
 
     public static function nextMinimum($opening, $increment, $highest)
@@ -137,9 +157,18 @@ class Bidding
         }
     }
 
+    /**
+     * Return the highest bid per item, optionally scoped to one auction.
+     */
     public function items()
     {
-        return $this->query('SELECT ai.id, ai.equipment_item_id, ai.status, ai.reserve_cents, ai.accepted_bid_id, ai.accepted_at, ai.reserve_waived, a.title AS auction_title, l.lot_number, e.title AS item_title, b.id AS bid_id, b.amount_cents, b.bidder_id FROM auction_items ai JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id LEFT JOIN bids b ON b.id = (SELECT b2.id FROM bids b2 WHERE b2.auction_item_id = ai.id ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1) ORDER BY a.starts_at DESC, ai.id', array())->fetchAll(PDO::FETCH_ASSOC);
+        $sql = 'SELECT ai.id, ai.equipment_item_id, ai.status, ai.reserve_cents, ai.accepted_bid_id, ai.accepted_at, ai.reserve_waived, a.title AS auction_title, l.lot_number, e.title AS item_title, b.id AS bid_id, b.amount_cents, b.bidder_id FROM auction_items ai JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id LEFT JOIN bids b ON b.id = (SELECT b2.id FROM bids b2 WHERE b2.auction_item_id = ai.id ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1)';
+        $parameters = array();
+        if ($this->auctionId !== null) {
+            $sql .= ' WHERE ai.auction_id = ?';
+            $parameters[] = $this->auctionId;
+        }
+        return $this->query($sql . ' ORDER BY a.starts_at DESC, ai.id', $parameters)->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function history($itemId)
