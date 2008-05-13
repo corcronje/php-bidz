@@ -5,6 +5,16 @@ require_once dirname(__FILE__) . '/classes/Bidding.php';
 try {
     $admin = Auth::requireAdmin();
     $bidding = new Bidding(Database::getConnection());
+    $selectedAuction = array_key_exists('auction_id', $_GET) ? $_GET['auction_id'] : null;
+    try {
+        $bidding->selectAuction($selectedAuction);
+    } catch (InvalidArgumentException $exception) {
+        header('HTTP/1.1 400 Bad Request');
+        $errorMessage = $exception->getMessage();
+        require dirname(__FILE__) . '/views/layout/error.php';
+        exit;
+    }
+    $auctions = $bidding->auctions();
     $errors = array();
     $confirmation = false;
     $message = '';
@@ -52,9 +62,15 @@ try {
         }
     }
     $items = $bidding->items();
+    $confirmationItems = $items;
     if ($confirmation) {
+        if ($selectedAuction !== null && $selectedAuction !== '') {
+            // Waiver confirmation must still find its item outside the current list filter.
+            $bidding->selectAuction(null);
+            $confirmationItems = $bidding->items();
+        }
         unset($_SESSION['bid_waiver']);
-        foreach ($items as $entry) {
+        foreach ($confirmationItems as $entry) {
             if ((string)$entry['id'] === $confirmation['item_id'] && (string)$entry['bid_id'] === $confirmation['bid_id'] &&
                 $entry['reserve_cents'] !== null && Bidding::belowReserve($entry['reserve_cents'], $entry['amount_cents'])) {
                 $_SESSION['bid_waiver'] = array('item_id' => $confirmation['item_id'], 'bid_id' => $confirmation['bid_id'], 'reserve' => $entry['reserve_cents']);
