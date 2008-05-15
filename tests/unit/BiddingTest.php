@@ -1,13 +1,16 @@
 <?php
 require_once dirname(__FILE__) . '/../../classes/Bidding.php';
+require_once dirname(__FILE__) . '/../../includes/auction_init.php';
 
 class BiddingTestStatement
 {
     var $db;
     var $sql;
+    var $values;
     function __construct($db, $sql) { $this->db = $db; $this->sql = $sql; }
     function execute($values)
     {
+        $this->values = $values;
         $this->db->calls[] = array($this->sql, $values);
         if ($this->db->failQueue && strpos($this->sql, 'INSERT INTO mail_queue') === 0) {
             throw new PDOException('Queue failure');
@@ -15,6 +18,9 @@ class BiddingTestStatement
     }
     function fetch($mode)
     {
+        if ($this->sql === 'SELECT id FROM auctions WHERE id = ?') {
+            return $this->values === array('2') ? array('id' => '2') : false;
+        }
         if (strpos($this->sql, 'SELECT auction_id FROM auction_items') === 0) { return array('auction_id' => '1'); }
         if (strpos($this->sql, 'SELECT id, status, starts_at') === 0) { return $this->db->auction; }
         if (strpos($this->sql, 'SELECT * FROM auction_items') === 0) { return $this->db->item; }
@@ -49,6 +55,87 @@ class BiddingTestDatabase
 
 class BiddingTest extends PHPUnit_Framework_TestCase
 {
+    function testAuctionFilterScopesItemsAndCanBeResetWithoutChangingHistory()
+    {
+        $db = new BiddingTestDatabase();
+        $bidding = new Bidding($db);
+        $bidding->items();
+        $this->assertNotContains('WHERE ai.auction_id = ?', $db->calls[0][0]);
+        $this->assertEquals(array(), $db->calls[0][1]);
+        $bidding->selectAuction('2');
+        $bidding->items();
+        $this->assertContains('WHERE ai.auction_id = ? ORDER BY', $db->calls[2][0]);
+        $this->assertContains('LEFT JOIN bids b', $db->calls[2][0]);
+        $this->assertContains('ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1', $db->calls[2][0]);
+        $this->assertEquals(array('2'), $db->calls[2][1]);
+        $bidding->history('17');
+        $this->assertContains('WHERE b.auction_item_id = ?', $db->calls[3][0]);
+        $this->assertEquals(array('17'), $db->calls[3][1]);
+        $bidding->selectAuction('');
+        $bidding->items();
+        $this->assertNotContains('WHERE ai.auction_id = ?', $db->calls[4][0]);
+        $this->assertEquals(array(), $db->calls[4][1]);
+    }
+
+    function testInvalidAndUnknownAuctionFiltersAreRejected()
+    {
+        $db = new BiddingTestDatabase();
+        $bidding = new Bidding($db);
+        foreach (array(array('2'), '0', '01', '-1', '2 OR 1=1', '4294967296', '3') as $id) {
+            $rejected = false;
+            try { $bidding->selectAuction($id); }
+            catch (InvalidArgumentException $exception) { $rejected = true; }
+            $this->assertTrue($rejected);
+        }
+    }
+
+    function testFilterIsPreservedInHistoryAndAllActionForms()
+    {
+        $selectedAuction = '2';
+        $auctions = array(array('id' => '2', 'title' => '<Selected>'));
+        $message = '';
+        $csrfToken = 'token';
+        $confirmation = array('item_id' => '4', 'bid_id' => '9');
+        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
+        $pending = $entry;
+        $pending['id'] = '5';
+        $pending['status'] = 'pending';
+        $pending['bid_id'] = null;
+        $items = array($entry, $pending);
+        $confirmationItems = array($entry);
+        $historyId = '4';
+        $history = array(array('id' => '9', 'first_name' => 'A', 'last_name' => 'B', 'bidder_id' => '3', 'email' => 'a@example.com', 'amount_cents' => '100', 'placed_at' => '2008-01-01 00:00:00'));
+        ob_start();
+        require dirname(__FILE__) . '/../../views/bidding/admin.php';
+        $html = ob_get_clean();
+        $this->assertContains('<option value="">All auctions</option>', $html);
+        $this->assertContains('<option value="2" selected="selected">&lt;Selected&gt; (#2)</option>', $html);
+        $this->assertContains('admin_bids.php?history=4&amp;auction_id=2', $html);
+        $this->assertEquals(3, substr_count($html, 'action="admin_bids.php?auction_id=2" method="post"'));
+        $this->assertContains('name="action" value="open"', $html);
+        $this->assertContains('name="action" value="accept"', $html);
+        $this->assertContains('name="action" value="confirm_waiver"', $html);
+        $this->assertContains('a@example.com', $html);
+    }
+
+    function testDefaultViewKeepsUnfilteredActionAndHistoryLinks()
+    {
+        $selectedAuction = null;
+        $auctions = array();
+        $message = '';
+        $csrfToken = 'token';
+        $confirmation = false;
+        $items = array(array('id' => '5', 'equipment_item_id' => '10', 'status' => 'pending', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => null, 'reserve_cents' => null));
+        $historyId = '';
+        $history = array();
+        ob_start();
+        require dirname(__FILE__) . '/../../views/bidding/admin.php';
+        $html = ob_get_clean();
+        $this->assertContains('action="admin_bids.php" method="post"', $html);
+        $this->assertContains('admin_bids.php?history=5"', $html);
+        $this->assertNotContains('auction_id=2', $html);
+    }
+
     function testItemsSelectsEquipmentIdForInspection()
     {
         $db = new BiddingTestDatabase();

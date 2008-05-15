@@ -29,7 +29,11 @@ undoing changes. Never mark a partially applied migration as applied. See
 README.TXT, "Migrations and recovery", for the general recovery procedure.
 
 Administrators can review all items and bid histories at admin_bids.php,
-including unsold and bidless items. Each row's "Inspect / edit equipment" link
+including unsold and bidless items. The auction selector defaults to all
+auctions and can narrow the highest-bid table to one auction, including closed
+auctions. Invalid or unknown auction selections are rejected. History links
+and open, accept and reserve-waiver forms retain the selection; a direct item
+history link still shows that item's complete history. Each row's "Inspect / edit equipment" link
 opens its associated equipment record in the protected admin item-edit page;
 that page also allows changes. Accepting a current highest bid marks the
 item sold and queues the winner notification in the same transaction. An
