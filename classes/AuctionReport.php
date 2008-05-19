@@ -33,6 +33,7 @@ class AuctionReport
 
     private function scope($prefix)
     {
+        // Keep the optional auction clause and its bound value aligned in every report query.
         return $this->auctionId === null ? '' : $prefix . ' ai.auction_id = ?';
     }
 

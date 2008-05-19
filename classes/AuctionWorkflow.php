@@ -68,6 +68,7 @@ class AuctionWorkflow
 
     public function auctions($search, $includeClosed = true)
     {
+        // Escape LIKE metacharacters so search text is treated literally.
         $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
         $sql = "SELECT id, title, description, status, starts_at FROM auctions WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=')";
         if (!$includeClosed) {
@@ -81,6 +82,7 @@ class AuctionWorkflow
         $sql = "SELECT a.id, a.title, a.description, a.status, a.starts_at, i.auction_id AS interest_auction_id, i.reminder_requested FROM auctions a LEFT JOIN auction_interests i ON i.auction_id = a.id AND i.bidder_id = ? WHERE a.status <> 'closed'";
         $parameters = array($bidderId);
         if ($search !== '') {
+            // Escape LIKE metacharacters so search text is treated literally.
             $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
             $sql .= " AND (a.title LIKE ? ESCAPE '=' OR a.description LIKE ? ESCAPE '=')";
             $parameters[] = $pattern;
