@@ -18,6 +18,16 @@ if ($auction) {
     $values = $auction;
     $values['starts_at'] = AuctionWorkflow::utcToLocal($auction['starts_at'], auction_timezone());
 }
+$searchText = '';
+if ($_SERVER['REQUEST_METHOD'] != 'POST') {
+    if (isset($_GET['search']) && !is_string($_GET['search'])) {
+        header('HTTP/1.1 400 Bad Request');
+        $errorMessage = 'Invalid auction search.';
+        require dirname(__FILE__) . '/views/layout/error.php';
+        exit;
+    }
+    $searchText = auction_input($_GET, 'search');
+}
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $action = auction_input($_POST, 'action');
     try {
@@ -62,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 }
 $lots = $auction ? $workflow->lots($id) : array();
 $equipment = $auction ? $workflow->equipment() : array();
-$auctions = $workflow->auctions('');
+$auctions = $workflow->auctions($searchText);
 $csrfToken = Csrf::getToken();
 } catch (PDOException $exception) {
     account_log_exception('auction management', $exception);
