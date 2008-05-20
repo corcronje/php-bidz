@@ -175,9 +175,18 @@ class ItemManager
         $q->execute(array($id)); return $q->fetch(PDO::FETCH_ASSOC);
     }
 
-    function all()
+    function all($search = '')
     {
-        $q = $this->db->query('SELECT id, title, description FROM equipment_items ORDER BY id DESC');
+        $sql = 'SELECT id, title, description FROM equipment_items';
+        $parameters = array();
+        if ($search !== '') {
+            // Escape the escape character and LIKE wildcards so the search stays literal.
+            $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
+            $sql .= " WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=')";
+            $parameters = array($pattern, $pattern);
+        }
+        $q = $this->db->prepare($sql . ' ORDER BY id DESC');
+        $q->execute($parameters);
         return $q->fetchAll(PDO::FETCH_ASSOC);
     }
 
