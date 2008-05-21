@@ -1,6 +1,12 @@
 <?php require dirname(__FILE__) . '/header.php'; ?>
 <p><a href="item-create.php">Create item</a></p>
-<?php if (!$items) { ?><p>No items found.</p><?php } else { ?>
+<form action="items.php" method="get">
+<label for="search">Search title or description</label>
+<input type="text" id="search" name="search" value="<?php echo itemEscape($search); ?>" />
+<button type="submit">Search</button>
+<?php if ($search !== '') { ?><a href="items.php">Clear search</a><?php } ?>
+</form>
+<?php if (!$items) { ?><p><?php echo $search !== '' ? 'No items match your search.' : 'No items found.'; ?></p><?php } else { ?>
 <table summary="Equipment items"><thead><tr><th>Title</th><th>Description</th><th>Action</th></tr></thead><tbody>
 <?php foreach ($items as $item) { ?>
 <tr><td><?php echo itemEscape($item['title']); ?></td><td><?php echo nl2br(itemEscape($item['description'])); ?></td><td><a href="item-edit.php?id=<?php echo (int) $item['id']; ?>">Edit</a></td></tr>
