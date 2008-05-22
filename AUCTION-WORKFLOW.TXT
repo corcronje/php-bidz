@@ -5,6 +5,8 @@ Public browsing: index.php redirects to auctions.php; details are at
 auction_detail.php?id=<id>.
 Administrators: admin_auctions.php (requires the account initializer and admin
 role). Equipment must already exist; this workflow does not manage equipment.
+Manage auctions supports GET search across titles and descriptions; wildcard
+characters in the search are treated as literal text.
 Lot numbers are text and unique within an auction. Equipment can be attached
 only once per auction. Reserve is optional; reserve and minimum opening are
 entered separately as non-negative rand amounts (e.g. 1250.00), and stored as
