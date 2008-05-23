@@ -1,6 +1,16 @@
 <h2>Manage auctions</h2>
 <p><a href="auctions.php">Public auctions</a> | <a href="admin_auctions.php">Create auction</a> | <a href="admin_bids.php">Bids and sales</a> | <a href="admin_auction_report.php">Auction report</a></p>
+<form action="admin_auctions.php" method="get">
+<?php if ($auction) { ?><input type="hidden" name="id" value="<?php echo (int)$id; ?>" /><?php } ?>
+<label for="search">Search auction titles and descriptions</label>
+<input type="text" name="search" id="search" value="<?php echo auction_h($searchText); ?>" />
+<input type="submit" value="Search" />
+</form>
+<?php if (!count($auctions)) { ?>
+<p><?php echo $searchText !== '' ? 'No auctions match your search.' : 'No auctions found.'; ?></p>
+<?php } else { ?>
 <ul><?php foreach ($auctions as $entry) { ?><li><a href="admin_auctions.php?id=<?php echo (int)$entry['id']; ?>"><?php echo auction_h($entry['title']); ?></a></li><?php } ?></ul>
+<?php } ?>
 <h3><?php echo $auction ? 'Edit auction' : 'Create auction'; ?></h3>
 <form action="admin_auctions.php" method="post">
 <input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" />
