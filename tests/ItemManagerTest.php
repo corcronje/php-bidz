@@ -31,6 +31,18 @@ class ItemManagerPublicImageDatabase
     var $statement;
     function prepare($sql) { $this->query = $sql; $this->statement = new ItemManagerPublicImageStatement(); return $this->statement; }
 }
+class ItemManagerListStatement
+{
+    var $parameters;
+    function execute($parameters) { $this->parameters = $parameters; }
+    function fetchAll($mode) { return array(array('id' => 3)); }
+}
+class ItemManagerListDatabase
+{
+    var $query;
+    var $statement;
+    function prepare($sql) { $this->query = $sql; $this->statement = new ItemManagerListStatement(); return $this->statement; }
+}
 class ItemManagerTest extends PHPUnit_Framework_TestCase
 {
     function validFields()
@@ -145,5 +157,26 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $this->assertEquals(array('17'), $db->statement->parameters);
         $this->assertTrue(strpos($db->query, "a.status <> 'closed'") !== false);
         $this->assertTrue(strpos($db->query, 'JOIN auctions') !== false);
+    }
+    function testEmptySearchListsAllItemsInExistingOrder()
+    {
+        $db = new ItemManagerListDatabase();
+        $manager = new ItemManager($db);
+        $this->assertEquals(array(array('id' => 3)), $manager->all());
+        $this->assertEquals('SELECT id, title, description FROM equipment_items ORDER BY id DESC', $db->query);
+        $this->assertEquals(array(), $db->statement->parameters);
+        $manager->all('');
+        $this->assertEquals('SELECT id, title, description FROM equipment_items ORDER BY id DESC', $db->query);
+        $this->assertEquals(array(), $db->statement->parameters);
+    }
+    function testSearchUsesPreparedLiteralPatternsForTitleAndDescription()
+    {
+        $db = new ItemManagerListDatabase();
+        $manager = new ItemManager($db);
+        $manager->all("O'Reilly=%_");
+        $this->assertEquals("SELECT id, title, description FROM equipment_items WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=') ORDER BY id DESC", $db->query);
+        $this->assertEquals(array("%O'Reilly===%=_%", "%O'Reilly===%=_%"), $db->statement->parameters);
+        $manager->all('0');
+        $this->assertEquals(array('%0%', '%0%'), $db->statement->parameters);
     }
 }

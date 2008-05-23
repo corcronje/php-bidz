@@ -19,3 +19,6 @@ post_max_size and independently limits each JPEG to 10 MB and each item to five
 images. Upload validation requires the type and MIME reported by getimagesize
 to identify a JPEG; it does not fully decode the image. No uploaded image is
 sent by email.
+
+Administrators can search the equipment list by title or description.
+Percent, underscore and equals characters are treated literally in searches.
