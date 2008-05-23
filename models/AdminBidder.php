@@ -21,6 +21,7 @@ class AdminBidder
         $sql = "SELECT id, first_name, last_name, email, company, phone, address_line1, address_line2, city, region, postal_code, country, is_blocked FROM users WHERE role = ?";
         $parameters = array('bidder');
         if ($search !== '') {
+            // Escape LIKE metacharacters so search text is treated literally.
             $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
             $sql .= " AND (first_name LIKE ? ESCAPE '=' OR last_name LIKE ? ESCAPE '=' OR email LIKE ? ESCAPE '=')";
             $parameters[] = $pattern;
