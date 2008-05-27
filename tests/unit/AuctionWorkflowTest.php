@@ -1,9 +1,34 @@
 <?php
 require_once dirname(__FILE__) . '/../../classes/Money.php';
 require_once dirname(__FILE__) . '/../../classes/AuctionWorkflow.php';
+require_once dirname(__FILE__) . '/../../includes/auction_init.php';
 
 class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
 {
+    public function testAdminListShowsSavedStatusAndLocalStartAlongsideLinkedTitles()
+    {
+        $auction = false;
+        $searchText = '<Plant>';
+        $csrfToken = 'token';
+        $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
+        $auctions = array(
+            array('id' => '7', 'title' => '<Plant>', 'status' => 'scheduled', 'starts_at' => '2000-01-01 23:30:15'),
+            array('id' => '8', 'title' => 'Future plant', 'status' => 'active', 'starts_at' => '2099-01-01 08:00:00')
+        );
+        $timezone = date_default_timezone_get();
+        date_default_timezone_set('Africa/Johannesburg');
+        ob_start();
+        require dirname(__FILE__) . '/../../views/auction_workflow/admin.php';
+        $html = ob_get_clean();
+        date_default_timezone_set($timezone);
+
+        $this->assertContains('<a href="admin_auctions.php?id=7">&lt;Plant&gt;</a> - Saved status: scheduled; Start: 2000-01-02 01:30:15 Africa/Johannesburg', $html);
+        $this->assertContains('<a href="admin_auctions.php?id=8">Future plant</a> - Saved status: active; Start: 2099-01-01 10:00:00 Africa/Johannesburg', $html);
+        $this->assertContains('<form action="admin_auctions.php" method="get">', $html);
+        $this->assertContains('name="search" id="search" value="&lt;Plant&gt;"', $html);
+        $this->assertNotContains('<Plant>', $html);
+    }
+
     public function testAvailabilityUsesStartAndClosedStatus()
     {
         $now = '2026-01-01 10:00:00';
