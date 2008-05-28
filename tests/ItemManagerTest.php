@@ -35,7 +35,7 @@ class ItemManagerListStatement
 {
     var $parameters;
     function execute($parameters) { $this->parameters = $parameters; }
-    function fetchAll($mode) { return array(array('id' => 3)); }
+    function fetchAll($mode) { return array(array('id' => 3, 'title' => 'Loader', 'description' => 'Equipment', 'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007')); }
 }
 class ItemManagerListDatabase
 {
@@ -162,11 +162,11 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
     {
         $db = new ItemManagerListDatabase();
         $manager = new ItemManager($db);
-        $this->assertEquals(array(array('id' => 3)), $manager->all());
-        $this->assertEquals('SELECT id, title, description FROM equipment_items ORDER BY id DESC', $db->query);
+        $this->assertEquals(array(array('id' => 3, 'title' => 'Loader', 'description' => 'Equipment', 'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007')), $manager->all());
+        $this->assertEquals('SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items ORDER BY id DESC', $db->query);
         $this->assertEquals(array(), $db->statement->parameters);
         $manager->all('');
-        $this->assertEquals('SELECT id, title, description FROM equipment_items ORDER BY id DESC', $db->query);
+        $this->assertEquals('SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items ORDER BY id DESC', $db->query);
         $this->assertEquals(array(), $db->statement->parameters);
     }
     function testSearchUsesPreparedLiteralPatternsForTitleAndDescription()
@@ -174,7 +174,7 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $db = new ItemManagerListDatabase();
         $manager = new ItemManager($db);
         $manager->all("O'Reilly=%_");
-        $this->assertEquals("SELECT id, title, description FROM equipment_items WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=') ORDER BY id DESC", $db->query);
+        $this->assertEquals("SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=') ORDER BY id DESC", $db->query);
         $this->assertEquals(array("%O'Reilly===%=_%", "%O'Reilly===%=_%"), $db->statement->parameters);
         $manager->all('0');
         $this->assertEquals(array('%0%', '%0%'), $db->statement->parameters);
