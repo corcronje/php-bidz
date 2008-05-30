@@ -9,7 +9,7 @@
 <?php if (!count($auctions)) { ?>
 <p><?php echo $searchText !== '' ? 'No auctions match your search.' : 'No auctions found.'; ?></p>
 <?php } else { ?>
-<ul><?php foreach ($auctions as $entry) { ?><li><a href="admin_auctions.php?id=<?php echo (int)$entry['id']; ?>"><?php echo auction_h($entry['title']); ?></a></li><?php } ?></ul>
+<ul><?php foreach ($auctions as $entry) { ?><li><a href="admin_auctions.php?id=<?php echo (int)$entry['id']; ?>"><?php echo auction_h($entry['title']); ?></a> - Saved status: <?php echo auction_h($entry['status']); ?>; Start: <?php echo auction_h(auction_display_start($entry['starts_at'])); ?></li><?php } ?></ul>
 <?php } ?>
 <h3><?php echo $auction ? 'Edit auction' : 'Create auction'; ?></h3>
 <form action="admin_auctions.php" method="post">
