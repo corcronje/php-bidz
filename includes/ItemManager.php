@@ -177,7 +177,7 @@ class ItemManager
 
     function all($search = '')
     {
-        $sql = 'SELECT id, title, description FROM equipment_items';
+        $sql = 'SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items';
         $parameters = array();
         if ($search !== '') {
             // Escape the escape character and LIKE wildcards so the search stays literal.
