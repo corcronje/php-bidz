@@ -1,7 +1,7 @@
 <?php require dirname(__FILE__) . '/header.php'; ?>
 <p><a href="item-create.php">Create item</a></p>
 <form action="items.php" method="get">
-<label for="search">Search title or description</label>
+<label for="search">Search title, description, manufacturer, model or manufacture year</label>
 <input type="text" id="search" name="search" value="<?php echo itemEscape($search); ?>" />
 <button type="submit">Search</button>
 <?php if ($search !== '') { ?><a href="items.php">Clear search</a><?php } ?>

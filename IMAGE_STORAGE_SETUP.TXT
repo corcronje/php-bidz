@@ -21,5 +21,6 @@ to identify a JPEG; it does not fully decode the image. No uploaded image is
 sent by email.
 
 The administrator equipment list shows each item's ID, manufacturer, model and
-manufacture year. Administrators can search the list by title or description.
+manufacture year. Administrators can search the list by title, description,
+manufacturer, model or manufacture year.
 Percent, underscore and equals characters are treated literally in searches.
