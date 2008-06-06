@@ -9,9 +9,8 @@ function publicImageNotFound()
     exit;
 }
 
-$id = isset($_GET['id']) && is_string($_GET['id']) ? $_GET['id'] : '';
-if (!preg_match('/\A[1-9][0-9]{0,9}\z/', $id) ||
-    (strlen($id) == 10 && strcmp($id, '4294967295') > 0)) {
+$id = isset($_GET['id']) ? $_GET['id'] : '';
+if (!ItemManager::validImageId($id)) {
     publicImageNotFound();
 }
 
