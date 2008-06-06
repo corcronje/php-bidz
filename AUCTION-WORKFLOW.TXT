@@ -3,6 +3,9 @@ Auction workflow
 
 Public browsing: index.php redirects to auctions.php; details are at
 auction_detail.php?id=<id>.
+Public item details include title, description, manufacturer, model and year,
+as well as bidding amounts and status. Serial numbers and reserves are private
+and are not included in public item data.
 Administrators: admin_auctions.php (requires the account initializer and admin
 role). Equipment must already exist; this workflow does not manage equipment.
 Manage auctions supports GET search across titles and descriptions; wildcard

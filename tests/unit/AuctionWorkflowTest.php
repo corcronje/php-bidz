@@ -1,6 +1,7 @@
 <?php
 require_once dirname(__FILE__) . '/../../classes/Money.php';
 require_once dirname(__FILE__) . '/../../classes/AuctionWorkflow.php';
+require_once dirname(__FILE__) . '/../../classes/Bidding.php';
 require_once dirname(__FILE__) . '/../../includes/auction_init.php';
 
 class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
@@ -179,6 +180,30 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertEquals('Excavator', $lots[0]['items'][0]['title']);
         $this->assertFalse(array_key_exists('serial_number', $lots[0]['items'][0]));
     }
+
+    public function testPublicDetailShowsEquipmentFieldsWithoutPrivateData()
+    {
+        $db = new AuctionPublicItemTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $lots = $workflow->lots('7');
+        $item = $lots[0]['items'][0];
+        $this->assertEquals('Maker & Co', $item['manufacturer']);
+        $this->assertEquals('Model <One>', $item['model']);
+        $this->assertEquals('2007', $item['manufacture_year']);
+        $this->assertFalse(array_key_exists('serial_number', $item));
+        $this->assertFalse(array_key_exists('reserve_cents', $item));
+
+        $auction = array('id' => '7', 'title' => 'Sale', 'description' => '', 'starts_at' => '2008-03-11 10:00:00');
+        $availability = 'closed';
+        $bidder = false;
+        $user = false;
+        ob_start();
+        require dirname(__FILE__) . '/../../views/auction_workflow/detail.php';
+        $html = ob_get_clean();
+        $this->assertTrue(strpos($html, 'Manufacturer: Maker &amp; Co; Model: Model &lt;One&gt;; Year: 2007') !== false);
+        $this->assertTrue(strpos($html, 'private-serial') === false);
+        $this->assertTrue(strpos($html, '987654321') === false);
+    }
 }
 
 class AuctionPublicItemTestDatabase
@@ -192,9 +217,19 @@ class AuctionPublicItemTestDatabase
             return array(array('id' => '3', 'lot_number' => '1', 'title' => 'Lot', 'description' => ''));
         }
         if (strpos($this->sql, 'FROM auction_items ai JOIN equipment_items') !== false) {
-            $item = array('id' => '4', 'lot_id' => '3', 'equipment_id' => '5', 'title' => 'Excavator');
+            $item = array('id' => '4', 'lot_id' => '3', 'equipment_id' => '5', 'title' => 'Excavator',
+                'description' => '', 'status' => 'active', 'minimum_opening_cents' => '100',
+                'minimum_increment_cents' => '25', 'highest_cents' => null);
+            foreach (array('manufacturer' => 'Maker & Co', 'model' => 'Model <One>', 'manufacture_year' => '2007') as $field => $value) {
+                if (strpos($this->sql, 'e.' . $field) !== false) {
+                    $item[$field] = $value;
+                }
+            }
             if (strpos($this->sql, 'serial_number') !== false) {
                 $item['serial_number'] = 'private-serial';
+            }
+            if (strpos($this->sql, 'reserve_cents') !== false) {
+                $item['reserve_cents'] = '987654321';
             }
             return array($item);
         }
