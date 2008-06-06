@@ -101,13 +101,34 @@ class ItemManager
     static function storageDir()
     {
         if (!defined('BIDZ_IMAGE_STORAGE_DIR') || !is_string(BIDZ_IMAGE_STORAGE_DIR)) throw new ItemException('Image storage is not configured.');
-        $dir = realpath(BIDZ_IMAGE_STORAGE_DIR);
-        $root = isset($_SERVER['DOCUMENT_ROOT']) ? realpath($_SERVER['DOCUMENT_ROOT']) : false;
+        $root = isset($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : false;
+        return self::resolveStorageDir(BIDZ_IMAGE_STORAGE_DIR, $root);
+    }
+
+    static function resolveStorageDir($configured, $documentRoot)
+    {
+        $dir = realpath($configured);
+        $root = is_string($documentRoot) && $documentRoot !== '' ? realpath($documentRoot) : false;
         if ($dir === false || !is_dir($dir) || $root === false) throw new ItemException('Cannot verify private image storage.');
         $dir = rtrim($dir, DIRECTORY_SEPARATOR);
         $root = rtrim($root, DIRECTORY_SEPARATOR);
         if ($root === '' || $dir === $root || strpos($dir . DIRECTORY_SEPARATOR, $root . DIRECTORY_SEPARATOR) === 0) {
             throw new ItemException('Image storage must be outside the document root.');
+        }
+        $path = rtrim($configured, DIRECTORY_SEPARATOR);
+        clearstatcache();
+        while ($path !== '' && $path !== '.') {
+            $parent = dirname($path);
+            if (is_link($path)) {
+                $resolvedParent = realpath($parent);
+                if ($resolvedParent === false) throw new ItemException('Cannot verify private image storage.');
+                $resolvedParent = rtrim($resolvedParent, DIRECTORY_SEPARATOR);
+                if ($resolvedParent === $root || strpos($resolvedParent . DIRECTORY_SEPARATOR, $root . DIRECTORY_SEPARATOR) === 0) {
+                    throw new ItemException('Image storage must be outside the document root.');
+                }
+            }
+            if ($parent === $path) break;
+            $path = $parent;
         }
         return $dir;
     }
