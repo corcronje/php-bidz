@@ -23,7 +23,9 @@ class AdminBidder
         if ($search !== '') {
             // Escape LIKE metacharacters so search text is treated literally.
             $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
-            $sql .= " AND (first_name LIKE ? ESCAPE '=' OR last_name LIKE ? ESCAPE '=' OR email LIKE ? ESCAPE '=')";
+            $sql .= " AND (first_name LIKE ? ESCAPE '=' OR last_name LIKE ? ESCAPE '=' OR email LIKE ? ESCAPE '=' OR company LIKE ? ESCAPE '=' OR phone LIKE ? ESCAPE '=')";
+            $parameters[] = $pattern;
+            $parameters[] = $pattern;
             $parameters[] = $pattern;
             $parameters[] = $pattern;
             $parameters[] = $pattern;
