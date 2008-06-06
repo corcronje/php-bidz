@@ -55,6 +55,7 @@ class Bidding
     {
         $reference = $this->query('SELECT auction_id FROM auction_items WHERE id = ?', array($itemId))->fetch(PDO::FETCH_ASSOC);
         if (!$reference) { throw new InvalidArgumentException('Item not found.'); }
+        // Lock the auction first so item operations acquire these rows in the same order.
         $auction = $this->query('SELECT id, status, starts_at, UTC_TIMESTAMP() AS now_utc FROM auctions WHERE id = ? FOR UPDATE', array($reference['auction_id']))->fetch(PDO::FETCH_ASSOC);
         $item = $this->query('SELECT * FROM auction_items WHERE id = ? AND auction_id = ? FOR UPDATE', array($itemId, $reference['auction_id']))->fetch(PDO::FETCH_ASSOC);
         if (!$auction || !$item) { throw new InvalidArgumentException('Item not found.'); }

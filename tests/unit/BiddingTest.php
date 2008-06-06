@@ -160,6 +160,30 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertFalse(Bidding::belowReserve(null, '0'));
     }
 
+    function testBidLocksAuctionBeforeItemWithForUpdate()
+    {
+        $db = new BiddingTestDatabase();
+        $bidding = new Bidding($db);
+        $bidding->place('2', '3', '1.00');
+
+        $auctionIndex = false;
+        $itemIndex = false;
+        foreach ($db->calls as $index => $call) {
+            if (strpos($call[0], 'SELECT id, status, starts_at') === 0) {
+                $auctionIndex = $index;
+                $this->assertTrue(strpos($call[0], 'FOR UPDATE') !== false);
+            }
+            if (strpos($call[0], 'SELECT * FROM auction_items') === 0) {
+                $itemIndex = $index;
+                $this->assertTrue(strpos($call[0], 'FOR UPDATE') !== false);
+            }
+        }
+
+        $this->assertTrue($auctionIndex !== false);
+        $this->assertTrue($itemIndex !== false);
+        $this->assertTrue($auctionIndex < $itemIndex);
+    }
+
     function testBidRechecksStatusMinimumAndBlockedBidderUnderTransaction()
     {
         $db = new BiddingTestDatabase();
@@ -201,6 +225,22 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         } catch (InvalidArgumentException $exception) {
             $this->assertEquals('', $db->transaction);
             $this->assertEquals(array(), $db->calls);
+        }
+    }
+
+    function testAcceptanceRejectsSoldItemAndRollsBack()
+    {
+        $db = new BiddingTestDatabase();
+        $db->user['role'] = 'admin';
+        $db->item['status'] = 'sold';
+        $db->highest = array('id' => '7', 'bidder_id' => '4', 'amount_cents' => '200');
+        $bidding = new Bidding($db);
+
+        try {
+            $bidding->accept('2', '7', '3', false, null);
+            $this->fail('An already-sold item was accepted again.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertEquals('rollback', $db->transaction);
         }
     }
 
