@@ -170,6 +170,7 @@ class AuctionWorkflow
                 $this->db->rollBack();
                 return false;
             }
+            // The unique auction/bidder key keeps repeated requests to one row.
             $this->query('INSERT INTO auction_interests (auction_id, bidder_id, reminder_requested, created_at) VALUES (?, ?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE reminder_requested = VALUES(reminder_requested)', array($auctionId, $bidderId, $reminder ? 1 : 0));
             $this->db->commit();
             return true;
