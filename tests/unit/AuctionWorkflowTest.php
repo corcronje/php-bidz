@@ -102,6 +102,16 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertContains('SELECT id, title, description, status, starts_at FROM auctions', $db->sql);
     }
 
+    public function testAdminAuctionQueryFiltersSavedStatusAndLiteralSearch()
+    {
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->auctions("plant%_'", true, 'closed');
+        $this->assertEquals(array("%plant=%=_'%", "%plant=%=_'%", 'closed'), $db->parameters);
+        $this->assertContains("(title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=') AND status = ? ORDER BY starts_at DESC, id DESC", $db->sql);
+        $this->assertNotContains("plant%_'", $db->sql);
+    }
+
     public function testBidderAuctionsOnlyLoadCurrentBiddersInterest()
     {
         $db = new AuctionTestDatabase();

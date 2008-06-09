@@ -66,15 +66,20 @@ class AuctionWorkflow
         return $statement;
     }
 
-    public function auctions($search, $includeClosed = true)
+    public function auctions($search, $includeClosed = true, $status = '')
     {
         // Escape LIKE metacharacters so search text is treated literally.
         $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
         $sql = "SELECT id, title, description, status, starts_at FROM auctions WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=')";
+        $parameters = array($pattern, $pattern);
         if (!$includeClosed) {
             $sql .= " AND status <> 'closed'";
         }
-        return $this->query($sql . ' ORDER BY starts_at DESC, id DESC', array($pattern, $pattern))->fetchAll(PDO::FETCH_ASSOC);
+        if ($status !== '') {
+            $sql .= ' AND status = ?';
+            $parameters[] = $status;
+        }
+        return $this->query($sql . ' ORDER BY starts_at DESC, id DESC', $parameters)->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function bidderAuctions($bidderId, $search = '')
