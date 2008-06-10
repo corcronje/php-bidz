@@ -1,18 +1,23 @@
 <h2>Manage auctions</h2>
-<p><a href="auctions.php">Public auctions</a> | <a href="admin_auctions.php">Create auction</a> | <a href="admin_bids.php">Bids and sales</a> | <a href="admin_auction_report.php">Auction report</a></p>
+<p><a href="auctions.php">Public auctions</a> | <a href="admin_auctions.php?<?php echo auction_h($filterQuery); ?>">Create auction</a> | <a href="admin_bids.php">Bids and sales</a> | <a href="admin_auction_report.php">Auction report</a></p>
 <form action="admin_auctions.php" method="get">
 <?php if ($auction) { ?><input type="hidden" name="id" value="<?php echo (int)$id; ?>" /><?php } ?>
 <label for="search">Search auction titles and descriptions</label>
 <input type="text" name="search" id="search" value="<?php echo auction_h($searchText); ?>" />
+<label for="filter_status">Saved status</label>
+<select name="status" id="filter_status">
+<option value="">All statuses</option>
+<?php foreach (array('scheduled', 'active', 'closed') as $status) { ?><option value="<?php echo $status; ?>"<?php if ($statusFilter === $status) { ?> selected="selected"<?php } ?>><?php echo ucfirst($status); ?></option><?php } ?>
+</select>
 <input type="submit" value="Search" />
 </form>
 <?php if (!count($auctions)) { ?>
-<p><?php echo $searchText !== '' ? 'No auctions match your search.' : 'No auctions found.'; ?></p>
+<p><?php echo $searchText !== '' || $statusFilter !== '' ? 'No auctions match your filters.' : 'No auctions found.'; ?></p>
 <?php } else { ?>
-<ul><?php foreach ($auctions as $entry) { ?><li><a href="admin_auctions.php?id=<?php echo (int)$entry['id']; ?>"><?php echo auction_h($entry['title']); ?></a> - Saved status: <?php echo auction_h($entry['status']); ?>; Start: <?php echo auction_h(auction_display_start($entry['starts_at'])); ?></li><?php } ?></ul>
+<ul><?php foreach ($auctions as $entry) { ?><li><a href="admin_auctions.php?id=<?php echo (int)$entry['id']; ?>&amp;<?php echo auction_h($filterQuery); ?>"><?php echo auction_h($entry['title']); ?></a> - Saved status: <?php echo auction_h($entry['status']); ?>; Start: <?php echo auction_h(auction_display_start($entry['starts_at'])); ?></li><?php } ?></ul>
 <?php } ?>
 <h3><?php echo $auction ? 'Edit auction' : 'Create auction'; ?></h3>
-<form action="admin_auctions.php" method="post">
+<form action="admin_auctions.php?<?php echo auction_h($filterQuery); ?>" method="post">
 <input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" />
 <input type="hidden" name="action" value="save" />
 <?php if ($auction) { ?><input type="hidden" name="id" value="<?php echo (int)$auction['id']; ?>" /><?php } ?>
@@ -23,7 +28,7 @@
 <p><input type="submit" value="Save auction" /></p></form>
 <?php if ($auction) { ?>
 <h3>Create lot</h3>
-<form action="admin_auctions.php" method="post">
+<form action="admin_auctions.php?<?php echo auction_h($filterQuery); ?>" method="post">
 <input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="id" value="<?php echo (int)$id; ?>" /><input type="hidden" name="action" value="lot" />
 <p><label for="lot_number">Lot number</label> <input type="text" id="lot_number" name="lot_number" /></p>
 <p><label for="lot_title">Title</label> <input type="text" id="lot_title" name="lot_title" /></p>
@@ -31,7 +36,7 @@
 <p><input type="submit" value="Create lot" /></p></form>
 <h3>Attach equipment</h3>
 <?php if (!count($lots) || !count($equipment)) { ?><p>Create a lot and an equipment item before attaching equipment.</p><?php } else { ?>
-<form action="admin_auctions.php" method="post">
+<form action="admin_auctions.php?<?php echo auction_h($filterQuery); ?>" method="post">
 <input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="id" value="<?php echo (int)$id; ?>" /><input type="hidden" name="action" value="attach" />
 <p><label for="lot_id">Lot</label> <select id="lot_id" name="lot_id"><?php foreach ($lots as $lot) { ?><option value="<?php echo (int)$lot['id']; ?>"><?php echo auction_h($lot['lot_number'] . ': ' . $lot['title']); ?></option><?php } ?></select></p>
 <p><label for="equipment_id">Equipment</label> <select id="equipment_id" name="equipment_id"><?php foreach ($equipment as $item) { ?><option value="<?php echo (int)$item['id']; ?>"><?php echo auction_h($item['title']); ?> (#<?php echo (int)$item['id']; ?>)</option><?php } ?></select></p>

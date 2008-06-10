@@ -10,6 +10,8 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
     {
         $auction = false;
         $searchText = '<Plant>';
+        $statusFilter = '';
+        $filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter));
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
         $auctions = array(
@@ -23,8 +25,8 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $html = ob_get_clean();
         date_default_timezone_set($timezone);
 
-        $this->assertContains('<a href="admin_auctions.php?id=7">&lt;Plant&gt;</a> - Saved status: scheduled; Start: 2000-01-02 01:30:15 Africa/Johannesburg', $html);
-        $this->assertContains('<a href="admin_auctions.php?id=8">Future plant</a> - Saved status: active; Start: 2099-01-01 10:00:00 Africa/Johannesburg', $html);
+        $this->assertContains('<a href="admin_auctions.php?id=7&amp;search=%3CPlant%3E&amp;status=">&lt;Plant&gt;</a> - Saved status: scheduled; Start: 2000-01-02 01:30:15 Africa/Johannesburg', $html);
+        $this->assertContains('<a href="admin_auctions.php?id=8&amp;search=%3CPlant%3E&amp;status=">Future plant</a> - Saved status: active; Start: 2099-01-01 10:00:00 Africa/Johannesburg', $html);
         $this->assertContains('<form action="admin_auctions.php" method="get">', $html);
         $this->assertContains('name="search" id="search" value="&lt;Plant&gt;"', $html);
         $this->assertNotContains('<Plant>', $html);
