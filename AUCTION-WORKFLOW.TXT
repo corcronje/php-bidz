@@ -10,6 +10,11 @@ Administrators: admin_auctions.php (requires the account initializer and admin
 role). Equipment must already exist; this workflow does not manage equipment.
 Manage auctions supports GET search across titles and descriptions; wildcard
 characters in the search are treated as literal text.
+The saved-status filter can be combined with search, or set to all statuses.
+It matches the saved scheduled, active or closed value, not the effective
+status calculated from the start time. Search and filter selections are kept
+when opening or saving auctions, lots and attached equipment. Invalid status
+filter values, including array input, receive a 400 response.
 Each administrator list entry shows its saved status and scheduled start in
 the configured site timezone alongside its linked title.
 Lot numbers are text and unique within an auction. Equipment can be attached
