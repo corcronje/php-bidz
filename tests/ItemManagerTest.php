@@ -253,14 +253,16 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $this->assertEquals('SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items ORDER BY id DESC', $db->query);
         $this->assertEquals(array(), $db->statement->parameters);
     }
-    function testSearchUsesPreparedLiteralPatternsForTitleAndDescription()
+    function testSearchUsesPreparedLiteralPatternsForEquipmentFields()
     {
         $db = new ItemManagerListDatabase();
         $manager = new ItemManager($db);
         $manager->all("O'Reilly=%_");
-        $this->assertEquals("SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=') ORDER BY id DESC", $db->query);
-        $this->assertEquals(array("%O'Reilly===%=_%", "%O'Reilly===%=_%"), $db->statement->parameters);
+        $this->assertEquals("SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=' OR manufacturer LIKE ? ESCAPE '=' OR model LIKE ? ESCAPE '=' OR manufacture_year LIKE ? ESCAPE '=') ORDER BY id DESC", $db->query);
+        $this->assertEquals(array("%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%"), $db->statement->parameters);
         $manager->all('0');
-        $this->assertEquals(array('%0%', '%0%'), $db->statement->parameters);
+        $this->assertEquals(array('%0%', '%0%', '%0%', '%0%', '%0%'), $db->statement->parameters);
+        $manager->all('2007');
+        $this->assertEquals(array('%2007%', '%2007%', '%2007%', '%2007%', '%2007%'), $db->statement->parameters);
     }
 }

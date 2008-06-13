@@ -209,8 +209,8 @@ class ItemManager
         if ($search !== '') {
             // Escape the escape character and LIKE wildcards so the search stays literal.
             $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
-            $sql .= " WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=')";
-            $parameters = array($pattern, $pattern);
+            $sql .= " WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=' OR manufacturer LIKE ? ESCAPE '=' OR model LIKE ? ESCAPE '=' OR manufacture_year LIKE ? ESCAPE '=')";
+            $parameters = array($pattern, $pattern, $pattern, $pattern, $pattern);
         }
         $q = $this->db->prepare($sql . ' ORDER BY id DESC');
         $q->execute($parameters);
