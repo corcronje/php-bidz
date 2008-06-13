@@ -439,6 +439,56 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertNotContains('bid.php', $html);
     }
 
+    function testBidderDashboardShowsOnlyThatBiddersInterest()
+    {
+        if (!in_array('sqlite', PDO::getAvailableDrivers())) {
+            $this->markTestSkipped('PDO SQLite is required for this dashboard test.');
+        }
+        $db = new PDO('sqlite::memory:');
+        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $db->exec('CREATE TABLE auctions (id INTEGER, title TEXT, description TEXT, status TEXT, starts_at TEXT)');
+        $db->exec('CREATE TABLE auction_interests (auction_id INTEGER, bidder_id INTEGER, reminder_requested INTEGER)');
+        $db->exec("INSERT INTO auctions VALUES (7, 'Shared', '', 'scheduled', '2026-01-03 10:00:00')");
+        $db->exec("INSERT INTO auctions VALUES (8, 'Other only', '', 'scheduled', '2026-01-02 10:00:00')");
+        $db->exec('INSERT INTO auction_interests VALUES (7, 17, 1)');
+        $db->exec('INSERT INTO auction_interests VALUES (7, 18, 0)');
+        $db->exec('INSERT INTO auction_interests VALUES (8, 18, 1)');
+        $workflow = new AuctionWorkflow($db);
+        $user = array('id' => '17', 'first_name' => 'A', 'last_name' => 'Bidder', 'role' => 'bidder');
+
+        $html = $this->renderAccount($user, $workflow->bidderAuctions($user['id']), '2026-01-01 10:00:00');
+        preg_match_all('/<tr><td>.*?<\/tr>/s', $html, $rows);
+        $this->assertEquals(2, count($rows[0]));
+        $this->assertContains('>Shared</a>', $rows[0][0]);
+        $this->assertContains('Interest registered; reminder requested', $rows[0][0]);
+        $this->assertContains('>Other only</a>', $rows[0][1]);
+        $this->assertContains('Not registered', $rows[0][1]);
+
+        $user['id'] = '18';
+        $html = $this->renderAccount($user, $workflow->bidderAuctions($user['id']), '2026-01-01 10:00:00');
+        preg_match_all('/<tr><td>.*?<\/tr>/s', $html, $rows);
+        $this->assertEquals(2, count($rows[0]));
+        $this->assertContains('Interest registered; reminder not requested', $rows[0][0]);
+        $this->assertContains('Interest registered; reminder requested', $rows[0][1]);
+    }
+
+    function testNoReminderPreferenceKeepsUpcomingUpdateLink()
+    {
+        $user = array('first_name' => 'A', 'last_name' => 'Bidder', 'role' => 'bidder');
+        $auctions = array(
+            array('id' => '7', 'title' => 'Upcoming', 'status' => 'scheduled', 'starts_at' => '2026-01-02 10:00:00', 'interest_auction_id' => '7', 'reminder_requested' => '0'),
+            array('id' => '8', 'title' => 'Active', 'status' => 'active', 'starts_at' => '2026-01-01 10:00:00', 'interest_auction_id' => '8', 'reminder_requested' => '0'),
+            array('id' => '9', 'title' => 'Unregistered', 'status' => 'scheduled', 'starts_at' => '2026-01-02 10:00:00', 'interest_auction_id' => null, 'reminder_requested' => null)
+        );
+        $html = $this->renderAccount($user, $auctions, '2026-01-01 10:00:00');
+        preg_match_all('/<tr><td>.*?<\/tr>/s', $html, $rows);
+        $this->assertEquals(3, count($rows[0]));
+        $this->assertContains('Interest registered; reminder not requested - <a href="auction_detail.php?id=7">Update preferences</a>', $rows[0][0]);
+        $this->assertContains('Interest registered; reminder not requested', $rows[0][1]);
+        $this->assertNotContains('Update preferences', $rows[0][1]);
+        $this->assertContains('Not registered - <a href="auction_detail.php?id=9">Register interest or request a reminder</a>', $rows[0][2]);
+    }
+
     function testAccountEmptyStateAndAdministratorLinks()
     {
         $user = array('first_name' => 'A', 'last_name' => 'User', 'role' => 'bidder');

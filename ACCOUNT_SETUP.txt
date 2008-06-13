@@ -6,10 +6,12 @@ and terms.php. Registration does not send mail; it creates an active bidder
 and then asks them to sign in. Contact information is never shown on the
 account page. The bidder account page lists non-closed active and upcoming
 auctions, their start times in the configured site timezone and availability.
-Upcoming auctions cannot be bid on yet; their detail links allow eligible
+upcoming auctions cannot be bid on yet; their detail links allow eligible
 bidders to register interest or request a reminder. The account page shows the
 bidder's own interest and reminder preference, with a link to update upcoming
-auction preferences. Bidders can search auction titles and descriptions using
+auction preferences. For an upcoming auction, submit the interest form again
+with the reminder box checked or unchecked to change that preference. Bidders
+can search auction titles and descriptions using
 the account page's GET form (account.php?search=...). Search text is trimmed;
 an empty search lists all active and upcoming auctions. Percent signs,
 underscores and equals signs are matched literally using prepared LIKE
@@ -55,7 +57,6 @@ not receive this section. No schema change is needed; the existing bids,
 auction_items, auctions, lots and equipment_items tables are required.
 History is intentionally unpaginated for this minimal implementation, and
 auction/lot/item titles reflect their current values, not historical snapshots.
-
 Administrators retain
 administration links for bidders, equipment, auctions/lots, bids/sales and
 reports instead of the bidder auction list. See AUCTION-WORKFLOW.TXT for
