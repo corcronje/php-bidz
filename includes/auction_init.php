@@ -22,6 +22,17 @@ function auction_input($source, $name)
     return isset($source[$name]) && is_string($source[$name]) ? trim($source[$name]) : '';
 }
 
+function auction_status_filter($source)
+{
+    if (!array_key_exists('status', $source)) {
+        return '';
+    }
+    if (!is_string($source['status']) || !in_array($source['status'], array('', 'scheduled', 'active', 'closed'), true)) {
+        throw new InvalidArgumentException('Invalid auction status filter.');
+    }
+    return $source['status'];
+}
+
 function auction_timezone()
 {
     return date_default_timezone_get();

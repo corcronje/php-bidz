@@ -18,16 +18,22 @@ if ($auction) {
     $values = $auction;
     $values['starts_at'] = AuctionWorkflow::utcToLocal($auction['starts_at'], auction_timezone());
 }
-$searchText = '';
-if ($_SERVER['REQUEST_METHOD'] != 'POST') {
-    if (isset($_GET['search']) && !is_string($_GET['search'])) {
-        header('HTTP/1.1 400 Bad Request');
-        $errorMessage = 'Invalid auction search.';
-        require dirname(__FILE__) . '/views/layout/error.php';
-        exit;
-    }
-    $searchText = auction_input($_GET, 'search');
+if (array_key_exists('search', $_GET) && !is_string($_GET['search'])) {
+    header('HTTP/1.1 400 Bad Request');
+    $errorMessage = 'Invalid auction search.';
+    require dirname(__FILE__) . '/views/layout/error.php';
+    exit;
 }
+$searchText = auction_input($_GET, 'search');
+try {
+    $statusFilter = auction_status_filter($_GET);
+} catch (InvalidArgumentException $exception) {
+    header('HTTP/1.1 400 Bad Request');
+    $errorMessage = $exception->getMessage();
+    require dirname(__FILE__) . '/views/layout/error.php';
+    exit;
+}
+$filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter));
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $action = auction_input($_POST, 'action');
     try {
@@ -56,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         } else {
             throw new InvalidArgumentException('Invalid action.');
         }
-        header('Location: admin_auctions.php?id=' . rawurlencode($savedId));
+        header('Location: admin_auctions.php?id=' . rawurlencode($savedId) . '&' . $filterQuery);
         exit;
     } catch (PDOException $exception) {
         if (AuctionWorkflow::isDuplicate($exception)) {
@@ -72,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 }
 $lots = $auction ? $workflow->lots($id) : array();
 $equipment = $auction ? $workflow->equipment() : array();
-$auctions = $workflow->auctions($searchText);
+$auctions = $workflow->auctions($searchText, true, $statusFilter);
 $csrfToken = Csrf::getToken();
 } catch (PDOException $exception) {
     account_log_exception('auction management', $exception);

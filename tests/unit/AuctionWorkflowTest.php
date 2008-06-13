@@ -10,6 +10,8 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
     {
         $auction = false;
         $searchText = '<Plant>';
+        $statusFilter = '';
+        $filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter));
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
         $auctions = array(
@@ -23,8 +25,8 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $html = ob_get_clean();
         date_default_timezone_set($timezone);
 
-        $this->assertContains('<a href="admin_auctions.php?id=7">&lt;Plant&gt;</a> - Saved status: scheduled; Start: 2000-01-02 01:30:15 Africa/Johannesburg', $html);
-        $this->assertContains('<a href="admin_auctions.php?id=8">Future plant</a> - Saved status: active; Start: 2099-01-01 10:00:00 Africa/Johannesburg', $html);
+        $this->assertContains('<a href="admin_auctions.php?id=7&amp;search=%3CPlant%3E&amp;status=">&lt;Plant&gt;</a> - Saved status: scheduled; Start: 2000-01-02 01:30:15 Africa/Johannesburg', $html);
+        $this->assertContains('<a href="admin_auctions.php?id=8&amp;search=%3CPlant%3E&amp;status=">Future plant</a> - Saved status: active; Start: 2099-01-01 10:00:00 Africa/Johannesburg', $html);
         $this->assertContains('<form action="admin_auctions.php" method="get">', $html);
         $this->assertContains('name="search" id="search" value="&lt;Plant&gt;"', $html);
         $this->assertNotContains('<Plant>', $html);
@@ -100,6 +102,51 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertEquals(array('%a=%=_%', '%a=%=_%'), $db->parameters);
         $this->assertContains("(title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=') AND status <> 'closed'", $db->sql);
         $this->assertContains('SELECT id, title, description, status, starts_at FROM auctions', $db->sql);
+    }
+
+    public function testAdminAuctionQueryFiltersSavedStatusAndLiteralSearch()
+    {
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->auctions("plant%_'", true, 'closed');
+        $this->assertEquals(array("%plant=%=_'%", "%plant=%=_'%", 'closed'), $db->parameters);
+        $this->assertContains("(title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=') AND status = ? ORDER BY starts_at DESC, id DESC", $db->sql);
+        $this->assertNotContains("plant%_'", $db->sql);
+    }
+
+    public function testAdminStatusFilterRejectsInvalidAndMalformedInput()
+    {
+        $this->assertSame('', auction_status_filter(array()));
+        foreach (array('', 'scheduled', 'active', 'closed') as $status) {
+            $this->assertSame($status, auction_status_filter(array('status' => $status)));
+        }
+        foreach (array('Active', ' active', 'open', "closed' OR 1=1", array('active'), null, 0) as $status) {
+            try {
+                auction_status_filter(array('status' => $status));
+                $this->fail('Invalid status must be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('Invalid auction status filter.', $exception->getMessage());
+            }
+        }
+    }
+
+    public function testAdminListPreservesSearchAndStatusAcrossActions()
+    {
+        $auction = false;
+        $searchText = 'Plant & parts';
+        $statusFilter = 'active';
+        $filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter));
+        $csrfToken = 'token';
+        $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
+        $auctions = array(array('id' => '7', 'title' => 'Plant', 'status' => 'active', 'starts_at' => '2008-06-11 08:00:00'));
+        ob_start();
+        require dirname(__FILE__) . '/../../views/auction_workflow/admin.php';
+        $html = ob_get_clean();
+
+        $this->assertContains('name="search" id="search" value="Plant &amp; parts"', $html);
+        $this->assertContains('<option value="active" selected="selected">Active</option>', $html);
+        $this->assertContains('admin_auctions.php?id=7&amp;search=Plant+%26+parts&amp;status=active', $html);
+        $this->assertContains('<form action="admin_auctions.php?search=Plant+%26+parts&amp;status=active" method="post">', $html);
     }
 
     public function testBidderAuctionsOnlyLoadCurrentBiddersInterest()
