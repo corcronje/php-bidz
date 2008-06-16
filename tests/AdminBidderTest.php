@@ -162,6 +162,25 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $this->assertEquals(array('bidder', '%0%', '%0%', '%0%', '%0%', '%0%'), $db->calls[2][1]);
     }
 
+    function testStatusFilterUsesPreparedParameterAlongsideSearch()
+    {
+        $db = new AdminBidderTestDatabase();
+        $model = new AdminBidder($db);
+        $model->all('', '');
+        $model->all('', '0');
+        $model->all("O'Reilly=%_", '1');
+        $model->all('', '2');
+        $this->assertNotContains('is_blocked = ?', $db->calls[0][0]);
+        $this->assertEquals(array('bidder'), $db->calls[0][1]);
+        $this->assertContains('WHERE role = ? AND is_blocked = ? ORDER BY', $db->calls[1][0]);
+        $this->assertEquals(array('bidder', '0'), $db->calls[1][1]);
+        $this->assertContains("phone LIKE ? ESCAPE '=') AND is_blocked = ? ORDER BY", $db->calls[2][0]);
+        $pattern = "%O'Reilly===%=_%";
+        $this->assertEquals(array('bidder', $pattern, $pattern, $pattern, $pattern, $pattern, '1'), $db->calls[2][1]);
+        $this->assertNotContains('is_blocked = ?', $db->calls[3][0]);
+        $this->assertEquals(array('bidder'), $db->calls[3][1]);
+    }
+
     function testBlockingRevokesAnExistingSessionOnNextLookup()
     {
         $_SESSION = array('account_csrf' => 'token', 'account_user_id' => 1);

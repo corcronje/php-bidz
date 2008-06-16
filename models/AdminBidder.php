@@ -16,7 +16,7 @@ class AdminBidder
         return $statement;
     }
 
-    function all($search = '')
+    function all($search = '', $blocked = '')
     {
         $sql = "SELECT id, first_name, last_name, email, company, phone, address_line1, address_line2, city, region, postal_code, country, is_blocked FROM users WHERE role = ?";
         $parameters = array('bidder');
@@ -29,6 +29,10 @@ class AdminBidder
             $parameters[] = $pattern;
             $parameters[] = $pattern;
             $parameters[] = $pattern;
+        }
+        if ($blocked === '0' || $blocked === '1') {
+            $sql .= ' AND is_blocked = ?';
+            $parameters[] = $blocked;
         }
         $statement = $this->query($sql . ' ORDER BY last_name, first_name, id', $parameters);
         return $statement->fetchAll(PDO::FETCH_ASSOC);
