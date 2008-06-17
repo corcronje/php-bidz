@@ -146,6 +146,17 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $this->assertEquals('Alice', AdminBidderController::searchTerm(array('search' => ' Alice ')));
     }
 
+    function testStatusFilterAcceptsOnlyExactScalarStrings()
+    {
+        $this->assertSame('', AdminBidderController::statusFilter(array()));
+        foreach (array('', '0', '1') as $value) {
+            $this->assertSame($value, AdminBidderController::statusFilter(array('blocked' => $value)));
+        }
+        foreach (array(array('1'), 0, 1, true, null, ' 1', '0 ', '2', '01') as $value) {
+            $this->assertSame('', AdminBidderController::statusFilter(array('blocked' => $value)));
+        }
+    }
+
     function testSearchUsesLiteralPreparedPatternsAndScopesAllFieldsToBidders()
     {
         $db = new AdminBidderTestDatabase();
