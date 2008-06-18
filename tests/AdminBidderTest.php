@@ -214,6 +214,7 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $bidders = array($bidder);
         $csrf = 'token';
         $search = '';
+        $blocked = '';
         ob_start();
         require dirname(__FILE__) . '/../views/admin_bidders.php';
         $html = ob_get_clean();
@@ -233,6 +234,7 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $bidders = array($bidder, $blocked);
         $csrf = 'token';
         $search = '"><script>alert(1)</script>';
+        $blocked = '';
         ob_start();
         require dirname(__FILE__) . '/../views/admin_bidders.php';
         $html = ob_get_clean();
@@ -252,6 +254,7 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $bidders = array();
         $csrf = 'token';
         $search = 'missing';
+        $blocked = '';
         ob_start();
         require dirname(__FILE__) . '/../views/admin_bidders.php';
         $html = ob_get_clean();
@@ -263,6 +266,31 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $html = ob_get_clean();
         $this->assertContains('No bidders found.', $html);
         $this->assertNotContains('Clear search</a>', $html);
+    }
+
+    function testStatusSelectionPreservesSearchAndClearSearchPreservesStatus()
+    {
+        $bidders = array();
+        $csrf = 'token';
+        $search = 'Alice & Bob';
+        foreach (array('' => 'All bidders', '0' => 'Active', '1' => 'Blocked') as $value => $label) {
+            $blocked = (string) $value;
+            ob_start();
+            require dirname(__FILE__) . '/../views/admin_bidders.php';
+            $html = ob_get_clean();
+            $this->assertContains('<select id="blocked" name="blocked">', $html);
+            $this->assertContains('<option value="' . $blocked . '" selected="selected">' . $label . '</option>', $html);
+            $this->assertContains('name="search" value="Alice &amp; Bob"', $html);
+            if ($blocked !== '') {
+                $this->assertContains('href="admin_bidders.php?blocked=' . $blocked . '">Clear search</a>', $html);
+                $this->assertContains('No bidders match your search and status filter.', $html);
+            }
+        }
+        $search = '';
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin_bidders.php';
+        $html = ob_get_clean();
+        $this->assertContains('No bidders match your status filter.', $html);
     }
 
     function testProvisioningCommitsHashAndRefusesExistingAdmin()
