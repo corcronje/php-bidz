@@ -37,6 +37,9 @@ server logs and backups restricted as they may contain sensitive information.
 Use the search form on the bidder list to find partial first names, last names,
 email addresses, company names or phone numbers. Leading and trailing
 whitespace is ignored; %, _ and = are treated literally. Matching follows the
-database collation. Clear search returns to the full bidder list. Search terms
-appear in the URL and may be stored in browser history or server logs, so avoid
-sensitive queries on shared devices and restrict access to logs.
+database collation. Use the Status selector to show all, active, or blocked
+bidders; it can be combined with search. Clear search removes the search term
+but keeps the selected status. Choose All bidders and submit to remove the
+status filter. Missing or invalid status values show all statuses. Search terms
+and status appear in the URL and may be stored in browser history or server
+logs, so avoid sensitive queries on shared devices and restrict access to logs.
