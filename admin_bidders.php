@@ -8,7 +8,8 @@ try {
     header('Cache-Control: no-store, private');
     $bidderModel = new AdminBidder(Database::getConnection());
     $search = AdminBidderController::searchTerm($_GET);
-    $bidders = $bidderModel->all($search);
+    $blocked = AdminBidderController::statusFilter($_GET);
+    $bidders = $bidderModel->all($search, $blocked);
     $csrf = Csrf::getToken();
 } catch (Exception $e) {
     account_log_exception('admin bidder list', $e);

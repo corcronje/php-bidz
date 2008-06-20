@@ -7,11 +7,27 @@
 <form action="admin_bidders.php" method="get">
 <label for="search">Search name or email</label>
 <input type="text" id="search" name="search" value="<?php echo account_escape($search); ?>">
+<label for="blocked">Status</label>
+<select id="blocked" name="blocked">
+<option value=""<?php if ($blocked === '') { ?> selected="selected"<?php } ?>>All bidders</option>
+<option value="0"<?php if ($blocked === '0') { ?> selected="selected"<?php } ?>>Active</option>
+<option value="1"<?php if ($blocked === '1') { ?> selected="selected"<?php } ?>>Blocked</option>
+</select>
 <button type="submit">Search</button>
-<?php if ($search !== '') { ?><a href="admin_bidders.php">Clear search</a><?php } ?>
+<?php if ($search !== '') { ?><a href="admin_bidders.php<?php if ($blocked !== '') { ?>?blocked=<?php echo account_escape($blocked); ?><?php } ?>">Clear search</a><?php } ?>
 </form>
 <?php if (!count($bidders)) { ?>
-<p><?php echo $search !== '' ? 'No bidders match your search. Clear the search to see all bidders.' : 'No bidders found.'; ?></p>
+<p><?php
+if ($search !== '' && $blocked !== '') {
+    echo 'No bidders match your search and status filter.';
+} elseif ($search !== '') {
+    echo 'No bidders match your search. Clear the search to see all bidders.';
+} elseif ($blocked !== '') {
+    echo 'No bidders match your status filter.';
+} else {
+    echo 'No bidders found.';
+}
+?></p>
 <?php } ?>
 <?php foreach ($bidders as $bidder) { ?>
 <section>

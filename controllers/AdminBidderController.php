@@ -12,6 +12,15 @@ class AdminBidderController
         return isset($input['search']) && is_string($input['search']) ? trim($input['search']) : '';
     }
 
+    static function statusFilter($input)
+    {
+        if (isset($input['blocked']) && is_string($input['blocked']) &&
+            ($input['blocked'] === '0' || $input['blocked'] === '1' || $input['blocked'] === '')) {
+            return $input['blocked'];
+        }
+        return '';
+    }
+
     function validId($id)
     {
         return is_string($id) && preg_match('/^[1-9][0-9]{0,9}$/D', $id);

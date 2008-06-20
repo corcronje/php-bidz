@@ -146,6 +146,17 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $this->assertEquals('Alice', AdminBidderController::searchTerm(array('search' => ' Alice ')));
     }
 
+    function testStatusFilterAcceptsOnlyExactScalarStrings()
+    {
+        $this->assertSame('', AdminBidderController::statusFilter(array()));
+        foreach (array('', '0', '1') as $value) {
+            $this->assertSame($value, AdminBidderController::statusFilter(array('blocked' => $value)));
+        }
+        foreach (array(array('1'), 0, 1, true, null, ' 1', '0 ', '2', '01') as $value) {
+            $this->assertSame('', AdminBidderController::statusFilter(array('blocked' => $value)));
+        }
+    }
+
     function testSearchUsesLiteralPreparedPatternsAndScopesAllFieldsToBidders()
     {
         $db = new AdminBidderTestDatabase();
@@ -160,6 +171,25 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $pattern = "%O'Reilly===%=_%";
         $this->assertEquals(array('bidder', $pattern, $pattern, $pattern, $pattern, $pattern), $db->calls[1][1]);
         $this->assertEquals(array('bidder', '%0%', '%0%', '%0%', '%0%', '%0%'), $db->calls[2][1]);
+    }
+
+    function testStatusFilterUsesPreparedParameterAlongsideSearch()
+    {
+        $db = new AdminBidderTestDatabase();
+        $model = new AdminBidder($db);
+        $model->all('', '');
+        $model->all('', '0');
+        $model->all("O'Reilly=%_", '1');
+        $model->all('', '2');
+        $this->assertNotContains('is_blocked = ?', $db->calls[0][0]);
+        $this->assertEquals(array('bidder'), $db->calls[0][1]);
+        $this->assertContains('WHERE role = ? AND is_blocked = ? ORDER BY', $db->calls[1][0]);
+        $this->assertEquals(array('bidder', '0'), $db->calls[1][1]);
+        $this->assertContains("phone LIKE ? ESCAPE '=') AND is_blocked = ? ORDER BY", $db->calls[2][0]);
+        $pattern = "%O'Reilly===%=_%";
+        $this->assertEquals(array('bidder', $pattern, $pattern, $pattern, $pattern, $pattern, '1'), $db->calls[2][1]);
+        $this->assertNotContains('is_blocked = ?', $db->calls[3][0]);
+        $this->assertEquals(array('bidder'), $db->calls[3][1]);
     }
 
     function testBlockingRevokesAnExistingSessionOnNextLookup()
@@ -184,6 +214,7 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $bidders = array($bidder);
         $csrf = 'token';
         $search = '';
+        $blocked = '';
         ob_start();
         require dirname(__FILE__) . '/../views/admin_bidders.php';
         $html = ob_get_clean();
@@ -203,6 +234,7 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $bidders = array($bidder, $blocked);
         $csrf = 'token';
         $search = '"><script>alert(1)</script>';
+        $blocked = '';
         ob_start();
         require dirname(__FILE__) . '/../views/admin_bidders.php';
         $html = ob_get_clean();
@@ -222,6 +254,7 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $bidders = array();
         $csrf = 'token';
         $search = 'missing';
+        $blocked = '';
         ob_start();
         require dirname(__FILE__) . '/../views/admin_bidders.php';
         $html = ob_get_clean();
@@ -233,6 +266,31 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $html = ob_get_clean();
         $this->assertContains('No bidders found.', $html);
         $this->assertNotContains('Clear search</a>', $html);
+    }
+
+    function testStatusSelectionPreservesSearchAndClearSearchPreservesStatus()
+    {
+        $bidders = array();
+        $csrf = 'token';
+        $search = 'Alice & Bob';
+        foreach (array('' => 'All bidders', '0' => 'Active', '1' => 'Blocked') as $value => $label) {
+            $blocked = (string) $value;
+            ob_start();
+            require dirname(__FILE__) . '/../views/admin_bidders.php';
+            $html = ob_get_clean();
+            $this->assertContains('<select id="blocked" name="blocked">', $html);
+            $this->assertContains('<option value="' . $blocked . '" selected="selected">' . $label . '</option>', $html);
+            $this->assertContains('name="search" value="Alice &amp; Bob"', $html);
+            if ($blocked !== '') {
+                $this->assertContains('href="admin_bidders.php?blocked=' . $blocked . '">Clear search</a>', $html);
+                $this->assertContains('No bidders match your search and status filter.', $html);
+            }
+        }
+        $search = '';
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin_bidders.php';
+        $html = ob_get_clean();
+        $this->assertContains('No bidders match your status filter.', $html);
     }
 
     function testProvisioningCommitsHashAndRefusesExistingAdmin()
