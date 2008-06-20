@@ -140,7 +140,12 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
     function testSearchNormalizesOnlyStringInput()
     {
         $this->assertEquals('', AdminBidderController::searchTerm(array()));
-        $this->assertEquals('', AdminBidderController::searchTerm(array('search' => array('Alice'))));
+        try {
+            AdminBidderController::searchTerm(array('search' => array('Alice')));
+            $this->fail('Array searches must be rejected.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertEquals('Invalid bidder search.', $exception->getMessage());
+        }
         $this->assertEquals('', AdminBidderController::searchTerm(array('search' => '   ')));
         $this->assertEquals('0', AdminBidderController::searchTerm(array('search' => ' 0 ')));
         $this->assertEquals('Alice', AdminBidderController::searchTerm(array('search' => ' Alice ')));

@@ -7,7 +7,12 @@ try {
     Auth::requireAdmin();
     header('Cache-Control: no-store, private');
     $bidderModel = new AdminBidder(Database::getConnection());
-    $search = AdminBidderController::searchTerm($_GET);
+    try {
+        $search = AdminBidderController::searchTerm($_GET);
+    } catch (InvalidArgumentException $exception) {
+        header('HTTP/1.1 400 Bad Request');
+        exit($exception->getMessage());
+    }
     try {
         $blocked = AdminBidderController::statusFilter($_GET);
     } catch (InvalidArgumentException $exception) {

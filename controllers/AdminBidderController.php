@@ -9,7 +9,13 @@ class AdminBidderController
 
     static function searchTerm($input)
     {
-        return isset($input['search']) && is_string($input['search']) ? trim($input['search']) : '';
+        if (!array_key_exists('search', $input)) {
+            return '';
+        }
+        if (!is_string($input['search'])) {
+            throw new InvalidArgumentException('Invalid bidder search.');
+        }
+        return trim($input['search']);
     }
 
     static function statusFilter($input)
