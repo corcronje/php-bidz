@@ -14,11 +14,14 @@ class AdminBidderController
 
     static function statusFilter($input)
     {
-        if (isset($input['blocked']) && is_string($input['blocked']) &&
-            ($input['blocked'] === '0' || $input['blocked'] === '1' || $input['blocked'] === '')) {
-            return $input['blocked'];
+        if (!array_key_exists('blocked', $input)) {
+            return '';
         }
-        return '';
+        if (!is_string($input['blocked']) ||
+            !in_array($input['blocked'], array('', '0', '1'), true)) {
+            throw new InvalidArgumentException('Invalid bidder status filter.');
+        }
+        return $input['blocked'];
     }
 
     function validId($id)

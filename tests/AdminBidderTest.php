@@ -153,7 +153,12 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
             $this->assertSame($value, AdminBidderController::statusFilter(array('blocked' => $value)));
         }
         foreach (array(array('1'), 0, 1, true, null, ' 1', '0 ', '2', '01') as $value) {
-            $this->assertSame('', AdminBidderController::statusFilter(array('blocked' => $value)));
+            try {
+                AdminBidderController::statusFilter(array('blocked' => $value));
+                $this->fail('Invalid status filters must be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('Invalid bidder status filter.', $exception->getMessage());
+            }
         }
     }
 

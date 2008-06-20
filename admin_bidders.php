@@ -8,7 +8,12 @@ try {
     header('Cache-Control: no-store, private');
     $bidderModel = new AdminBidder(Database::getConnection());
     $search = AdminBidderController::searchTerm($_GET);
-    $blocked = AdminBidderController::statusFilter($_GET);
+    try {
+        $blocked = AdminBidderController::statusFilter($_GET);
+    } catch (InvalidArgumentException $exception) {
+        header('HTTP/1.1 400 Bad Request');
+        exit($exception->getMessage());
+    }
     $bidders = $bidderModel->all($search, $blocked);
     $csrf = Csrf::getToken();
 } catch (Exception $e) {

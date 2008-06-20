@@ -5,7 +5,7 @@
 <h1>Bidder management</h1>
 <p><a href="account.php">Account</a></p>
 <form action="admin_bidders.php" method="get">
-<label for="search">Search name or email</label>
+<label for="search">Search name, email, company or phone</label>
 <input type="text" id="search" name="search" value="<?php echo account_escape($search); ?>">
 <label for="blocked">Status</label>
 <select id="blocked" name="blocked">
