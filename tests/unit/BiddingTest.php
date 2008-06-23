@@ -55,6 +55,31 @@ class BiddingTestDatabase
 
 class BiddingTest extends PHPUnit_Framework_TestCase
 {
+    function testHistorySearchBindsLiteralPatternsWithinOneItem()
+    {
+        $db = new BiddingTestDatabase();
+        $db->items = array(array('id' => '9'));
+        $bidding = new Bidding($db);
+        $search = "O'Reilly=50%_\\";
+        $this->assertEquals($db->items, $bidding->history('17', $search));
+        $pattern = "%O'Reilly==50=%=_\\%";
+        $this->assertEquals(array('17', $pattern, $pattern, $pattern), $db->calls[0][1]);
+        $this->assertContains("WHERE b.auction_item_id = ? AND (u.first_name LIKE ? ESCAPE '=' OR u.last_name LIKE ? ESCAPE '=' OR u.email LIKE ? ESCAPE '=') ORDER BY b.amount_cents DESC, b.id ASC", $db->calls[0][0]);
+        $this->assertNotContains($search, $db->calls[0][0]);
+        $this->assertEquals(PDO::FETCH_ASSOC, $db->fetchAllMode);
+    }
+
+    function testHistoryEmptySearchKeepsAllBidsAndZeroIsSearchable()
+    {
+        $db = new BiddingTestDatabase();
+        $bidding = new Bidding($db);
+        $bidding->history('17', '');
+        $this->assertEquals(array('17'), $db->calls[0][1]);
+        $this->assertNotContains('LIKE', $db->calls[0][0]);
+        $bidding->history('17', '0');
+        $this->assertEquals(array('17', '%0%', '%0%', '%0%'), $db->calls[1][1]);
+    }
+
     function testAuctionFilterScopesItemsAndCanBeResetWithoutChangingHistory()
     {
         $db = new BiddingTestDatabase();
