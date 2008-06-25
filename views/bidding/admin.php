@@ -2,6 +2,10 @@
 <p><a href="admin_auctions.php">Manage auctions</a></p>
 <?php $filterQuery = $selectedAuction === null || $selectedAuction === '' ? '' : '?auction_id=' . rawurlencode($selectedAuction); ?>
 <form action="admin_bids.php" method="get">
+<?php if ($historyId !== '') { ?>
+<input type="hidden" name="history" value="<?php echo auction_h($historyId); ?>" />
+<input type="hidden" name="history_search" value="<?php echo auction_h($historySearch); ?>" />
+<?php } ?>
 <p><label for="auction_id">Auction</label>
 <select name="auction_id" id="auction_id">
 <option value="">All auctions</option>
@@ -34,7 +38,7 @@
 <?php foreach ($items as $entry) { ?>
 <tr><td><?php echo auction_h($entry['auction_title'] . ' / ' . $entry['lot_number'] . ' / ' . $entry['item_title']); ?></td>
 <td><?php echo auction_h($entry['status']); ?><?php if ($entry['status'] === 'sold') { ?> (accepted <?php echo auction_h($entry['accepted_at']); ?> UTC<?php if ($entry['reserve_waived']) { ?>, reserve waived<?php } ?>)<?php } ?></td>
-<td><?php echo $entry['bid_id'] === null ? 'No bids' : auction_h(BidzMoney::formatZar($entry['amount_cents'])) . ' (bidder #' . auction_h($entry['bidder_id']) . ')'; ?> <a href="admin_bids.php?history=<?php echo auction_h($entry['id']); ?><?php if ($filterQuery !== '') { ?>&amp;auction_id=<?php echo auction_h(rawurlencode($selectedAuction)); ?><?php } ?>">History</a></td>
+<td><?php echo $entry['bid_id'] === null ? 'No bids' : auction_h(BidzMoney::formatZar($entry['amount_cents'])) . ' (bidder #' . auction_h($entry['bidder_id']) . ')'; ?> <a href="admin_bids.php?history=<?php echo auction_h($entry['id']); ?><?php if ($filterQuery !== '') { ?>&amp;auction_id=<?php echo auction_h(rawurlencode($selectedAuction)); ?><?php } ?><?php if ($historySearch !== '') { ?>&amp;history_search=<?php echo auction_h(rawurlencode($historySearch)); ?><?php } ?>">History</a></td>
 <td><?php echo $entry['reserve_cents'] === null ? 'None' : auction_h(BidzMoney::formatZar($entry['reserve_cents'])); ?><?php if ($entry['bid_id'] !== null && Bidding::belowReserve($entry['reserve_cents'], $entry['amount_cents'])) { ?> (below reserve)<?php } ?></td>
 <td><a href="admin/item-edit.php?id=<?php echo auction_h($entry['equipment_item_id']); ?>">Inspect / edit equipment</a>
 <?php if ($entry['status'] === 'pending') { ?>
@@ -45,6 +49,14 @@
 <?php } ?></table>
 <?php if ($historyId !== '') { ?>
 <h3>Bid history for item #<?php echo auction_h($historyId); ?></h3>
+<form action="admin_bids.php" method="get">
+<input type="hidden" name="history" value="<?php echo auction_h($historyId); ?>" />
+<?php if ($filterQuery !== '') { ?><input type="hidden" name="auction_id" value="<?php echo auction_h($selectedAuction); ?>" /><?php } ?>
+<p><label for="history_search">Bidder first name, last name or email</label>
+<input type="text" name="history_search" id="history_search" value="<?php echo auction_h($historySearch); ?>" />
+<input type="submit" value="Search history" />
+<a href="admin_bids.php?history=<?php echo auction_h(rawurlencode($historyId)); ?><?php if ($filterQuery !== '') { ?>&amp;auction_id=<?php echo auction_h(rawurlencode($selectedAuction)); ?><?php } ?>">Clear search</a></p>
+</form>
 <?php if (!count($history)) { ?><p>No bids found.</p><?php } else { ?>
 <table><tr><th>Bid</th><th>Bidder</th><th>Amount</th><th>Time (UTC)</th></tr>
 <?php foreach ($history as $bid) { ?><tr><td><?php echo auction_h($bid['id']); ?></td><td><?php echo auction_h($bid['first_name'] . ' ' . $bid['last_name'] . ' (#' . $bid['bidder_id'] . ', ' . $bid['email'] . ')'); ?></td><td><?php echo auction_h(BidzMoney::formatZar($bid['amount_cents'])); ?></td><td><?php echo auction_h($bid['placed_at']); ?></td></tr><?php } ?>

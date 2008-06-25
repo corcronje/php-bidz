@@ -129,6 +129,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $items = array($entry, $pending);
         $confirmationItems = array($entry);
         $historyId = '4';
+        $historySearch = '';
         $history = array(array('id' => '9', 'first_name' => 'A', 'last_name' => 'B', 'bidder_id' => '3', 'email' => 'a@example.com', 'amount_cents' => '100', 'placed_at' => '2008-01-01 00:00:00'));
         ob_start();
         require dirname(__FILE__) . '/../../views/bidding/admin.php';
@@ -152,6 +153,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $confirmation = false;
         $items = array(array('id' => '5', 'equipment_item_id' => '10', 'status' => 'pending', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => null, 'reserve_cents' => null));
         $historyId = '';
+        $historySearch = '';
         $history = array();
         ob_start();
         require dirname(__FILE__) . '/../../views/bidding/admin.php';
@@ -159,6 +161,39 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertContains('action="admin_bids.php" method="post"', $html);
         $this->assertContains('admin_bids.php?history=5"', $html);
         $this->assertNotContains('auction_id=2', $html);
+        $this->assertNotContains('Search history', $html);
+    }
+
+    function testHistorySearchEscapesInputAndPreservesItemAndAuction()
+    {
+        $selectedAuction = '2';
+        $auctions = array();
+        $message = '';
+        $csrfToken = 'token';
+        $confirmation = false;
+        $items = array(array('id' => '5', 'equipment_item_id' => '10', 'status' => 'pending', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => null, 'reserve_cents' => null));
+        $historyId = '17';
+        $historySearch = 'A"<&%_=';
+        $history = array();
+        ob_start();
+        require dirname(__FILE__) . '/../../views/bidding/admin.php';
+        $html = ob_get_clean();
+        $this->assertEquals(2, substr_count($html, '<form action="admin_bids.php" method="get">'));
+        $this->assertEquals(2, substr_count($html, 'name="history" value="17"'));
+        $this->assertContains('name="auction_id" value="2"', $html);
+        $this->assertEquals(2, substr_count($html, 'value="A&quot;&lt;&amp;%_="'));
+        $this->assertContains('admin_bids.php?history=5&amp;auction_id=2&amp;history_search=A%22%3C%26%25_%3D', $html);
+        $this->assertContains('admin_bids.php?history=17&amp;auction_id=2">Clear search</a>', $html);
+        $this->assertContains('Bid history for item #17', $html);
+        $this->assertContains('No bids found.', $html);
+
+        $selectedAuction = null;
+        $historySearch = '';
+        ob_start();
+        require dirname(__FILE__) . '/../../views/bidding/admin.php';
+        $html = ob_get_clean();
+        $this->assertContains('admin_bids.php?history=17">Clear search</a>', $html);
+        $this->assertNotContains('name="auction_id" value=', $html);
     }
 
     function testItemsSelectsEquipmentIdForInspection()
