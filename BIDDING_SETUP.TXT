@@ -33,7 +33,18 @@ including unsold and bidless items. The auction selector defaults to all
 auctions and can narrow the highest-bid table to one auction, including closed
 auctions. Invalid or unknown auction selections are rejected. History links
 and open, accept and reserve-waiver forms retain the selection; a direct item
-history link still shows that item's complete history. Each row's "Inspect / edit equipment" link
+history link still shows that item's complete history.
+
+Within an item's detailed history, administrators can search bidder first name,
+last name or email using the GET history_search field. Surrounding whitespace is
+trimmed; an empty search restores all bids for that item. Matching is a literal
+substring: %, _ and = are escaped in prepared LIKE patterns with ESCAPE '='.
+Non-string search input is rejected with HTTP 400. Search and clear controls
+retain the item and auction selection; auction filtering retains the selected
+history and search. History links retain the auction and search. Searching does
+not filter the highest-bid table or change bid order.
+
+Each row's "Inspect / edit equipment" link
 opens its associated equipment record in the protected admin item-edit page;
 that page also allows changes. Accepting a current highest bid marks the
 item sold and queues the winner notification in the same transaction. An
