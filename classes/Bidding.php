@@ -172,8 +172,17 @@ class Bidding
         return $this->query($sql . ' ORDER BY a.starts_at DESC, ai.id', $parameters)->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function history($itemId)
+    public function history($itemId, $search = '')
     {
-        return $this->query('SELECT b.id, b.amount_cents, b.placed_at, u.id AS bidder_id, u.first_name, u.last_name, u.email FROM bids b JOIN users u ON u.id = b.bidder_id WHERE b.auction_item_id = ? ORDER BY b.amount_cents DESC, b.id ASC', array($itemId))->fetchAll(PDO::FETCH_ASSOC);
+        $sql = 'SELECT b.id, b.amount_cents, b.placed_at, u.id AS bidder_id, u.first_name, u.last_name, u.email FROM bids b JOIN users u ON u.id = b.bidder_id WHERE b.auction_item_id = ?';
+        $parameters = array($itemId);
+        if ($search !== '') {
+            $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
+            $sql .= " AND (u.first_name LIKE ? ESCAPE '=' OR u.last_name LIKE ? ESCAPE '=' OR u.email LIKE ? ESCAPE '=')";
+            $parameters[] = $pattern;
+            $parameters[] = $pattern;
+            $parameters[] = $pattern;
+        }
+        return $this->query($sql . ' ORDER BY b.amount_cents DESC, b.id ASC', $parameters)->fetchAll(PDO::FETCH_ASSOC);
     }
 }

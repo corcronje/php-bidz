@@ -7,6 +7,11 @@ try {
     $bidding = new Bidding(Database::getConnection());
     $selectedAuction = array_key_exists('auction_id', $_GET) ? $_GET['auction_id'] : null;
     try {
+        $historySearch = array_key_exists('history_search', $_GET) ? $_GET['history_search'] : '';
+        if (!is_string($historySearch)) {
+            throw new InvalidArgumentException('Invalid bid history search.');
+        }
+        $historySearch = trim($historySearch);
         $bidding->selectAuction($selectedAuction);
     } catch (InvalidArgumentException $exception) {
         header('HTTP/1.1 400 Bad Request');
@@ -79,7 +84,7 @@ try {
         }
     }
     $historyId = auction_input($_GET, 'history');
-    $history = AuctionWorkflow::positiveId($historyId) ? $bidding->history($historyId) : array();
+    $history = AuctionWorkflow::positiveId($historyId) ? $bidding->history($historyId, $historySearch) : array();
     $csrfToken = Csrf::getToken();
 } catch (PDOException $exception) {
     auction_database_error('bid administration', $exception);
