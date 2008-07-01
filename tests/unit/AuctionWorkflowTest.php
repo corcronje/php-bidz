@@ -228,6 +228,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $lots = $workflow->lots('7');
         $this->assertEquals('Excavator', $lots[0]['items'][0]['title']);
         $this->assertFalse(array_key_exists('serial_number', $lots[0]['items'][0]));
+        $this->assertFalse(strpos($db->sql, 'serial_number') !== false);
     }
 
     public function testPublicDetailShowsEquipmentFieldsWithoutPrivateData()

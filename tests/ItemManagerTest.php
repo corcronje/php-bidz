@@ -1,5 +1,8 @@
 <?php
 require_once dirname(__FILE__) . '/../includes/ItemManager.php';
+if (!function_exists('itemEscape')) {
+    function itemEscape($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
+}
 class ItemManagerConflictStatement
 {
     var $parameters;
@@ -264,5 +267,17 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $this->assertEquals(array('%0%', '%0%', '%0%', '%0%', '%0%', '%0%'), $db->statement->parameters);
         $manager->all('2007');
         $this->assertEquals(array('%2007%', '%2007%', '%2007%', '%2007%', '%2007%', '%2007%'), $db->statement->parameters);
+    }
+    function testAdminEquipmentListDoesNotRenderSerialNumber()
+    {
+        $pageTitle = 'Equipment items';
+        $search = '';
+        $items = array(array('id' => '3', 'title' => 'Loader', 'description' => 'Equipment',
+            'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007',
+            'serial_number' => 'private-admin-serial'));
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin/items.php';
+        $html = ob_get_clean();
+        $this->assertTrue(strpos($html, 'private-admin-serial') === false);
     }
 }
