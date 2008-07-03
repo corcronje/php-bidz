@@ -280,4 +280,15 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $html = ob_get_clean();
         $this->assertTrue(strpos($html, 'private-admin-serial') === false);
     }
+    function testAdminSearchViewExplainsSerialNumberSearch()
+    {
+        $pageTitle = 'Equipment items';
+        $search = 'serial';
+        $items = array();
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin/items.php';
+        $html = ob_get_clean();
+        $this->assertContains('Search title, description, manufacturer, model, serial number or manufacture year', $html);
+        $this->assertContains('Serial numbers are searchable by administrators only and are not shown in this list or public auctions.', $html);
+    }
 }
