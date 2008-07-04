@@ -1,8 +1,9 @@
 <?php require dirname(__FILE__) . '/header.php'; ?>
 <p><a href="item-create.php">Create item</a></p>
 <form action="items.php" method="get">
-<label for="search">Search title, description, manufacturer, model or manufacture year</label>
+<label for="search">Search title, description, manufacturer, model, serial number or manufacture year</label>
 <input type="text" id="search" name="search" value="<?php echo itemEscape($search); ?>" />
+<p>Serial numbers are searchable by administrators only and are not shown in this list or public auctions.</p>
 <button type="submit">Search</button>
 <?php if ($search !== '') { ?><a href="items.php">Clear search</a><?php } ?>
 </form>

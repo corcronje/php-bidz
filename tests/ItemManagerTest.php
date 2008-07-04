@@ -1,5 +1,8 @@
 <?php
 require_once dirname(__FILE__) . '/../includes/ItemManager.php';
+if (!function_exists('itemEscape')) {
+    function itemEscape($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
+}
 class ItemManagerConflictStatement
 {
     var $parameters;
@@ -258,11 +261,34 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $db = new ItemManagerListDatabase();
         $manager = new ItemManager($db);
         $manager->all("O'Reilly=%_");
-        $this->assertEquals("SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=' OR manufacturer LIKE ? ESCAPE '=' OR model LIKE ? ESCAPE '=' OR manufacture_year LIKE ? ESCAPE '=') ORDER BY id DESC", $db->query);
-        $this->assertEquals(array("%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%"), $db->statement->parameters);
+        $this->assertEquals("SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=' OR manufacturer LIKE ? ESCAPE '=' OR model LIKE ? ESCAPE '=' OR serial_number LIKE ? ESCAPE '=' OR manufacture_year LIKE ? ESCAPE '=') ORDER BY id DESC", $db->query);
+        $this->assertEquals(array("%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%"), $db->statement->parameters);
         $manager->all('0');
-        $this->assertEquals(array('%0%', '%0%', '%0%', '%0%', '%0%'), $db->statement->parameters);
+        $this->assertEquals(array('%0%', '%0%', '%0%', '%0%', '%0%', '%0%'), $db->statement->parameters);
         $manager->all('2007');
-        $this->assertEquals(array('%2007%', '%2007%', '%2007%', '%2007%', '%2007%'), $db->statement->parameters);
+        $this->assertEquals(array('%2007%', '%2007%', '%2007%', '%2007%', '%2007%', '%2007%'), $db->statement->parameters);
+    }
+    function testAdminEquipmentListDoesNotRenderSerialNumber()
+    {
+        $pageTitle = 'Equipment items';
+        $search = '';
+        $items = array(array('id' => '3', 'title' => 'Loader', 'description' => 'Equipment',
+            'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007',
+            'serial_number' => 'private-admin-serial'));
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin/items.php';
+        $html = ob_get_clean();
+        $this->assertTrue(strpos($html, 'private-admin-serial') === false);
+    }
+    function testAdminSearchViewExplainsSerialNumberSearch()
+    {
+        $pageTitle = 'Equipment items';
+        $search = 'serial';
+        $items = array();
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin/items.php';
+        $html = ob_get_clean();
+        $this->assertContains('Search title, description, manufacturer, model, serial number or manufacture year', $html);
+        $this->assertContains('Serial numbers are searchable by administrators only and are not shown in this list or public auctions.', $html);
     }
 }
