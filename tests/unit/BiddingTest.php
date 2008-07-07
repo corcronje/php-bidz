@@ -55,6 +55,39 @@ class BiddingTestDatabase
 
 class BiddingTest extends PHPUnit_Framework_TestCase
 {
+    function testItemStatusFilterComposesWithAuctionWithoutChangingHistory()
+    {
+        $db = new BiddingTestDatabase();
+        $bidding = new Bidding($db);
+        foreach (array('pending', 'active', 'sold', 'unsold', 'withdrawn') as $status) {
+            $bidding->items($status);
+            $call = $db->calls[count($db->calls) - 1];
+            $this->assertContains('WHERE ai.status = ? ORDER BY a.starts_at DESC, ai.id', $call[0]);
+            $this->assertContains('LEFT JOIN bids b', $call[0]);
+            $this->assertContains('ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1', $call[0]);
+            $this->assertEquals(array($status), $call[1]);
+        }
+        $bidding->selectAuction('2');
+        $bidding->items('sold');
+        $call = $db->calls[count($db->calls) - 1];
+        $this->assertContains('WHERE ai.auction_id = ? AND ai.status = ? ORDER BY', $call[0]);
+        $this->assertEquals(array('2', 'sold'), $call[1]);
+        $bidding->history('17', 'Smith');
+        $call = $db->calls[count($db->calls) - 1];
+        $this->assertNotContains('ai.status', $call[0]);
+        $this->assertEquals(array('17', '%Smith%', '%Smith%', '%Smith%'), $call[1]);
+        $bidding->items('');
+        $call = $db->calls[count($db->calls) - 1];
+        $this->assertContains('WHERE ai.auction_id = ? ORDER BY', $call[0]);
+        $this->assertEquals(array('2'), $call[1]);
+        foreach (array(array('sold'), null, 'SOLD', 'sold OR 1=1') as $invalid) {
+            $rejected = false;
+            try { $bidding->items($invalid); }
+            catch (InvalidArgumentException $exception) { $rejected = true; }
+            $this->assertTrue($rejected);
+        }
+    }
+
     function testHistorySearchBindsLiteralPatternsWithinOneItem()
     {
         $db = new BiddingTestDatabase();
