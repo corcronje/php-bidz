@@ -7,6 +7,10 @@ try {
     $bidding = new Bidding(Database::getConnection());
     $selectedAuction = array_key_exists('auction_id', $_GET) ? $_GET['auction_id'] : null;
     try {
+        $selectedStatus = array_key_exists('status', $_GET) ? $_GET['status'] : '';
+        if (!Bidding::validItemStatus($selectedStatus)) {
+            throw new InvalidArgumentException('Invalid item status selection.');
+        }
         $historySearch = array_key_exists('history_search', $_GET) ? $_GET['history_search'] : '';
         if (!is_string($historySearch)) {
             throw new InvalidArgumentException('Invalid bid history search.');
@@ -66,10 +70,10 @@ try {
             $errors[] = $exception->getMessage();
         }
     }
-    $items = $bidding->items();
+    $items = $bidding->items($selectedStatus);
     $confirmationItems = $items;
     if ($confirmation) {
-        if ($selectedAuction !== null && $selectedAuction !== '') {
+        if (($selectedAuction !== null && $selectedAuction !== '') || $selectedStatus !== '') {
             // Waiver confirmation must still find its item outside the current list filter.
             $bidding->selectAuction(null);
             $confirmationItems = $bidding->items();
