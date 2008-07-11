@@ -55,6 +55,39 @@ class BiddingTestDatabase
 
 class BiddingTest extends PHPUnit_Framework_TestCase
 {
+    function testItemStatusFilterComposesWithAuctionWithoutChangingHistory()
+    {
+        $db = new BiddingTestDatabase();
+        $bidding = new Bidding($db);
+        foreach (array('pending', 'active', 'sold', 'unsold', 'withdrawn') as $status) {
+            $bidding->items($status);
+            $call = $db->calls[count($db->calls) - 1];
+            $this->assertContains('WHERE ai.status = ? ORDER BY a.starts_at DESC, ai.id', $call[0]);
+            $this->assertContains('LEFT JOIN bids b', $call[0]);
+            $this->assertContains('ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1', $call[0]);
+            $this->assertEquals(array($status), $call[1]);
+        }
+        $bidding->selectAuction('2');
+        $bidding->items('sold');
+        $call = $db->calls[count($db->calls) - 1];
+        $this->assertContains('WHERE ai.auction_id = ? AND ai.status = ? ORDER BY', $call[0]);
+        $this->assertEquals(array('2', 'sold'), $call[1]);
+        $bidding->history('17', 'Smith');
+        $call = $db->calls[count($db->calls) - 1];
+        $this->assertNotContains('ai.status', $call[0]);
+        $this->assertEquals(array('17', '%Smith%', '%Smith%', '%Smith%'), $call[1]);
+        $bidding->items('');
+        $call = $db->calls[count($db->calls) - 1];
+        $this->assertContains('WHERE ai.auction_id = ? ORDER BY', $call[0]);
+        $this->assertEquals(array('2'), $call[1]);
+        foreach (array(array('sold'), null, 'SOLD', 'sold OR 1=1') as $invalid) {
+            $rejected = false;
+            try { $bidding->items($invalid); }
+            catch (InvalidArgumentException $exception) { $rejected = true; }
+            $this->assertTrue($rejected);
+        }
+    }
+
     function testHistorySearchBindsLiteralPatternsWithinOneItem()
     {
         $db = new BiddingTestDatabase();
@@ -117,6 +150,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
     function testFilterIsPreservedInHistoryAndAllActionForms()
     {
         $selectedAuction = '2';
+        $selectedStatus = '';
         $auctions = array(array('id' => '2', 'title' => '<Selected>'));
         $message = '';
         $csrfToken = 'token';
@@ -137,7 +171,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertContains('<option value="">All auctions</option>', $html);
         $this->assertContains('<option value="2" selected="selected">&lt;Selected&gt; (#2)</option>', $html);
         $this->assertContains('admin_bids.php?history=4&amp;auction_id=2', $html);
-        $this->assertEquals(3, substr_count($html, 'action="admin_bids.php?auction_id=2" method="post"'));
+        $this->assertEquals(3, substr_count($html, 'action="admin_bids.php?auction_id=2&amp;history=4" method="post"'));
         $this->assertContains('name="action" value="open"', $html);
         $this->assertContains('name="action" value="accept"', $html);
         $this->assertContains('name="action" value="confirm_waiver"', $html);
@@ -147,6 +181,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
     function testDefaultViewKeepsUnfilteredActionAndHistoryLinks()
     {
         $selectedAuction = null;
+        $selectedStatus = '';
         $auctions = array();
         $message = '';
         $csrfToken = 'token';
@@ -167,6 +202,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
     function testHistorySearchEscapesInputAndPreservesItemAndAuction()
     {
         $selectedAuction = '2';
+        $selectedStatus = '';
         $auctions = array();
         $message = '';
         $csrfToken = 'token';
@@ -193,6 +229,50 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         require dirname(__FILE__) . '/../../views/bidding/admin.php';
         $html = ob_get_clean();
         $this->assertContains('admin_bids.php?history=17">Clear search</a>', $html);
+        $this->assertNotContains('name="auction_id" value=', $html);
+    }
+
+    function testStatusSelectionPreservesAuctionHistorySearchAndActionForms()
+    {
+        $selectedAuction = '2';
+        $selectedStatus = 'active';
+        $auctions = array(array('id' => '2', 'title' => 'Auction'));
+        $message = '';
+        $csrfToken = 'token';
+        $confirmation = array('item_id' => '4', 'bid_id' => '9');
+        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
+        $pending = $entry;
+        $pending['id'] = '5';
+        $pending['status'] = 'pending';
+        $pending['bid_id'] = null;
+        $items = array($entry, $pending);
+        $confirmationItems = array($entry);
+        $historyId = '17';
+        $historySearch = 'A"<&%_=';
+        $history = array();
+        ob_start();
+        require dirname(__FILE__) . '/../../views/bidding/admin.php';
+        $html = ob_get_clean();
+        $this->assertContains('<option value="">All statuses</option>', $html);
+        foreach (array('pending', 'active', 'sold', 'unsold', 'withdrawn') as $status) {
+            $selected = $status === 'active' ? ' selected="selected"' : '';
+            $this->assertContains('<option value="' . $status . '"' . $selected . '>' . ucfirst($status) . '</option>', $html);
+        }
+        $this->assertContains('name="history" value="17"', $html);
+        $this->assertContains('name="history_search" value="A&quot;&lt;&amp;%_="', $html);
+        $this->assertContains('name="status" value="active"', $html);
+        $this->assertContains('admin_bids.php?history=4&amp;auction_id=2&amp;status=active&amp;history_search=A%22%3C%26%25_%3D', $html);
+        $this->assertContains('admin_bids.php?history=17&amp;auction_id=2&amp;status=active">Clear search</a>', $html);
+        $this->assertEquals(3, substr_count($html, 'action="admin_bids.php?auction_id=2&amp;status=active&amp;history=17&amp;history_search=A%22%3C%26%25_%3D" method="post"'));
+
+        $selectedAuction = null;
+        $items = array();
+        $confirmation = false;
+        ob_start();
+        require dirname(__FILE__) . '/../../views/bidding/admin.php';
+        $html = ob_get_clean();
+        $this->assertContains('No items match the selected filters.', $html);
+        $this->assertContains('admin_bids.php?history=17&amp;status=active">Clear search</a>', $html);
         $this->assertNotContains('name="auction_id" value=', $html);
     }
 
