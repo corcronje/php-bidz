@@ -12,6 +12,10 @@ class BiddingTestStatement
     {
         $this->values = $values;
         $this->db->calls[] = array($this->sql, $values);
+        $this->db->queryTransactions[] = $this->db->transaction;
+        if ($this->db->failUnsold && strpos($this->sql, "UPDATE auction_items SET status = 'unsold'") === 0) {
+            throw new PDOException('Item update failure');
+        }
         if ($this->db->failQueue && strpos($this->sql, 'INSERT INTO mail_queue') === 0) {
             throw new PDOException('Queue failure');
         }
@@ -39,7 +43,9 @@ class BiddingTestStatement
 class BiddingTestDatabase
 {
     var $calls = array();
+    var $queryTransactions = array();
     var $transaction = '';
+    var $failUnsold = false;
     var $failQueue = false;
     var $fetchAllMode = null;
     var $items = array();
@@ -55,6 +61,95 @@ class BiddingTestDatabase
 
 class BiddingTest extends PHPUnit_Framework_TestCase
 {
+    function testMarkUnsoldLocksAndRechecksClosedAuctionBeforeItemAndRetainsBids()
+    {
+        foreach (array('pending', 'active') as $status) {
+            $db = new BiddingTestDatabase();
+            $db->auction['status'] = 'closed';
+            $db->item['status'] = $status;
+            $db->user['role'] = 'admin';
+            $db->highest = array('id' => '7', 'bidder_id' => '4', 'amount_cents' => '150');
+            $db->items = array($db->highest);
+            $bidding = new Bidding($db);
+            $bidding->markUnsold('2', '3');
+            $this->assertEquals('commit', $db->transaction);
+            $this->assertEquals(array('begin', 'begin', 'begin', 'begin', 'begin'), $db->queryTransactions);
+            $this->assertEquals(array(
+                array('SELECT auction_id FROM auction_items WHERE id = ?', array('2')),
+                array('SELECT id, status, starts_at, UTC_TIMESTAMP() AS now_utc FROM auctions WHERE id = ? FOR UPDATE', array('1')),
+                array('SELECT * FROM auction_items WHERE id = ? AND auction_id = ? FOR UPDATE', array('2', '1')),
+                array('SELECT id, role, is_blocked, email FROM users WHERE id = ? FOR UPDATE', array('3')),
+                array("UPDATE auction_items SET status = 'unsold' WHERE id = ?", array('2'))
+            ), $db->calls);
+            $this->assertEquals(array($db->highest), $bidding->history('2'));
+        }
+        $db = new BiddingTestDatabase();
+        $db->auction['status'] = 'closed';
+        $db->user['role'] = 'admin';
+        $bidding = new Bidding($db);
+        $bidding->markUnsold('2', '3');
+        $this->assertEquals('commit', $db->transaction);
+    }
+
+    function testMarkUnsoldRejectsAuctionsNotSavedAsClosedAndIneligibleItems()
+    {
+        $cases = array(
+            array('active', 'active'), array('scheduled', 'pending'),
+            array('closed', 'sold'), array('closed', 'withdrawn'), array('closed', 'unsold')
+        );
+        foreach ($cases as $case) {
+            $db = new BiddingTestDatabase();
+            $db->auction['status'] = $case[0];
+            $db->item['status'] = $case[1];
+            $db->user['role'] = 'admin';
+            $bidding = new Bidding($db);
+            try {
+                $bidding->markUnsold('2', '3');
+                $this->fail('Ineligible item marked unsold.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('rollback', $db->transaction);
+                $this->assertEquals(4, count($db->calls));
+            }
+        }
+    }
+
+    function testMarkUnsoldRechecksItemAndAdministratorUnderLock()
+    {
+        foreach (array('missing', 'bidder', 'blocked') as $case) {
+            $db = new BiddingTestDatabase();
+            $db->auction['status'] = 'closed';
+            $db->user['role'] = 'admin';
+            if ($case === 'missing') { $db->item = false; }
+            if ($case === 'bidder') { $db->user['role'] = 'bidder'; }
+            if ($case === 'blocked') { $db->user['is_blocked'] = '1'; }
+            $bidding = new Bidding($db);
+            try {
+                $bidding->markUnsold('2', '3');
+                $this->fail('Missing item or unauthorized administrator accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('rollback', $db->transaction);
+                foreach ($db->calls as $call) {
+                    $this->assertNotContains('UPDATE ', $call[0]);
+                }
+            }
+        }
+    }
+
+    function testMarkUnsoldRollsBackFailedUpdate()
+    {
+        $db = new BiddingTestDatabase();
+        $db->auction['status'] = 'closed';
+        $db->user['role'] = 'admin';
+        $db->failUnsold = true;
+        $bidding = new Bidding($db);
+        try {
+            $bidding->markUnsold('2', '3');
+            $this->fail('Failed unsold update committed.');
+        } catch (PDOException $exception) {
+            $this->assertEquals('rollback', $db->transaction);
+        }
+    }
+
     function testItemStatusFilterComposesWithAuctionWithoutChangingHistory()
     {
         $db = new BiddingTestDatabase();
