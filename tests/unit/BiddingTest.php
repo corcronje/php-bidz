@@ -1,6 +1,7 @@
 <?php
 require_once dirname(__FILE__) . '/../../classes/Bidding.php';
 require_once dirname(__FILE__) . '/../../includes/auction_init.php';
+require_once dirname(__FILE__) . '/../../controllers/AdminBiddingController.php';
 
 class BiddingTestStatement
 {
@@ -61,6 +62,75 @@ class BiddingTestDatabase
 
 class BiddingTest extends PHPUnit_Framework_TestCase
 {
+    function testUnsoldActionRequiresPostCsrfValidItemAndExplicitAction()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        $valid = array('csrf_token' => 'token', 'item_id' => '2', 'action' => 'mark_unsold');
+        $cases = array(array('GET', $valid), array('HEAD', $valid));
+        foreach (array('csrf_token' => array(null, '', 'wrong', array('token')),
+            'item_id' => array(null, '', '0', '01', '4294967296', array('2'), '2 OR 1=1'),
+            'action' => array(null, '', 'accept', array('mark_unsold'))) as $field => $values) {
+            foreach ($values as $value) {
+                $input = $valid;
+                if ($value === null) { unset($input[$field]); }
+                else { $input[$field] = $value; }
+                $cases[] = array('POST', $input);
+            }
+        }
+        foreach ($cases as $case) {
+            $db = new BiddingTestDatabase();
+            $controller = new AdminBiddingController(new Bidding($db));
+            try {
+                $controller->markUnsold($case[0], $case[1], '3');
+                $this->fail('Invalid unsold request accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals(array(), $db->calls);
+                $this->assertEquals('', $db->transaction);
+            }
+        }
+    }
+
+    function testUnsoldActionRetainsQueryAndWaiverStateAndUsesAdministratorId()
+    {
+        $waiver = array('item_id' => '8', 'bid_id' => '9', 'reserve' => '200');
+        $_SESSION = array('account_csrf' => 'token', 'bid_waiver' => $waiver);
+        $selection = array('auction_id' => '2', 'status' => 'active', 'history' => '8', 'history_search' => 'Smith');
+        $previousGet = $_GET;
+        $_GET = $selection;
+        $db = new BiddingTestDatabase();
+        $db->auction['status'] = 'closed';
+        $db->user['role'] = 'admin';
+        $controller = new AdminBiddingController(new Bidding($db));
+        $controller->markUnsold('POST', array('csrf_token' => 'token', 'item_id' => '2',
+            'action' => 'mark_unsold', 'admin_id' => '99'), '3');
+        $this->assertEquals('commit', $db->transaction);
+        $this->assertEquals(array('3'), $db->calls[3][1]);
+        $this->assertEquals($waiver, $_SESSION['bid_waiver']);
+        $this->assertEquals($selection, $_GET);
+        $_GET = $previousGet;
+    }
+
+    function testUnsoldActionRejectsOpenAuctionSoldWithdrawnAndNonAdministrator()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        foreach (array('open', 'sold', 'withdrawn', 'bidder') as $case) {
+            $db = new BiddingTestDatabase();
+            $db->auction['status'] = $case === 'open' ? 'active' : 'closed';
+            $db->item['status'] = ($case === 'sold' || $case === 'withdrawn') ? $case : 'active';
+            $db->user['role'] = $case === 'bidder' ? 'bidder' : 'admin';
+            $controller = new AdminBiddingController(new Bidding($db));
+            try {
+                $controller->markUnsold('POST', array('csrf_token' => 'token', 'item_id' => '2', 'action' => 'mark_unsold'), '3');
+                $this->fail('Ineligible unsold request accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('rollback', $db->transaction);
+                foreach ($db->calls as $call) {
+                    $this->assertNotContains('UPDATE ', $call[0]);
+                }
+            }
+        }
+    }
+
     function testMarkUnsoldLocksAndRechecksClosedAuctionBeforeItemAndRetainsBids()
     {
         foreach (array('pending', 'active') as $status) {

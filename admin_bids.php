@@ -2,6 +2,7 @@
 require_once dirname(__FILE__) . '/includes/account_init.php';
 require_once dirname(__FILE__) . '/includes/auction_init.php';
 require_once dirname(__FILE__) . '/classes/Bidding.php';
+require_once dirname(__FILE__) . '/controllers/AdminBiddingController.php';
 try {
     $admin = Auth::requireAdmin();
     $bidding = new Bidding(Database::getConnection());
@@ -40,6 +41,10 @@ try {
             if ($action === 'open') {
                 $bidding->openPending($itemId, $admin['id']);
                 $message = 'Item opened.';
+            } elseif ($action === 'mark_unsold') {
+                $controller = new AdminBiddingController($bidding);
+                $controller->markUnsold($_SERVER['REQUEST_METHOD'], $_POST, $admin['id']);
+                $message = 'Item marked unsold. Bid history retained.';
             } elseif ($action === 'accept' || $action === 'confirm_waiver') {
                 $bidId = auction_input($_POST, 'bid_id');
                 if (!preg_match('/^[1-9][0-9]{0,19}$/D', $bidId) ||
