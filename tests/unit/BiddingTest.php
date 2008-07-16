@@ -320,7 +320,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $message = '';
         $csrfToken = 'token';
         $confirmation = array('item_id' => '4', 'bid_id' => '9');
-        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
+        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
         $pending = $entry;
         $pending['id'] = '5';
         $pending['status'] = 'pending';
@@ -351,7 +351,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $message = '';
         $csrfToken = 'token';
         $confirmation = false;
-        $items = array(array('id' => '5', 'equipment_item_id' => '10', 'status' => 'pending', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => null, 'reserve_cents' => null));
+        $items = array(array('id' => '5', 'equipment_item_id' => '10', 'status' => 'pending', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => null, 'reserve_cents' => null));
         $historyId = '';
         $historySearch = '';
         $history = array();
@@ -372,7 +372,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $message = '';
         $csrfToken = 'token';
         $confirmation = false;
-        $items = array(array('id' => '5', 'equipment_item_id' => '10', 'status' => 'pending', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => null, 'reserve_cents' => null));
+        $items = array(array('id' => '5', 'equipment_item_id' => '10', 'status' => 'pending', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => null, 'reserve_cents' => null));
         $historyId = '17';
         $historySearch = 'A"<&%_=';
         $history = array();
@@ -405,7 +405,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $message = '';
         $csrfToken = 'token';
         $confirmation = array('item_id' => '4', 'bid_id' => '9');
-        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
+        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
         $pending = $entry;
         $pending['id'] = '5';
         $pending['status'] = 'pending';
@@ -441,6 +441,49 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertNotContains('name="auction_id" value=', $html);
     }
 
+    function testUnsoldFormOnlyAppearsForClosedAuctionPendingOrActiveItems()
+    {
+        $selectedAuction = '2';
+        $selectedStatus = 'active';
+        $auctions = array();
+        $message = '';
+        $csrfToken = 'token"<&';
+        $confirmation = false;
+        $historyId = '17';
+        $historySearch = 'A"<&%_=';
+        $history = array();
+        foreach (array('scheduled', 'active', 'closed') as $auctionStatus) {
+            foreach (Bidding::itemStatuses() as $status) {
+                foreach (array(null, '9') as $bidId) {
+                    $items = array(array('id' => '5', 'equipment_item_id' => '10',
+                        'status' => $status, 'auction_status' => $auctionStatus,
+                        'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item',
+                        'bid_id' => $bidId, 'amount_cents' => '100', 'bidder_id' => '3',
+                        'reserve_cents' => null, 'accepted_at' => '2008-07-14 10:00:00', 'reserve_waived' => '0'));
+                    ob_start();
+                    require dirname(__FILE__) . '/../../views/bidding/admin.php';
+                    $html = ob_get_clean();
+                    $matches = array();
+                    preg_match_all('/<form[^>]*>.*?<\\/form>/s', $html, $matches);
+                    $unsoldForms = array();
+                    foreach ($matches[0] as $form) {
+                        if (strpos($form, 'name="action" value="mark_unsold"') !== false) { $unsoldForms[] = $form; }
+                    }
+                    $eligible = $auctionStatus === 'closed' && ($status === 'pending' || $status === 'active');
+                    $this->assertEquals($eligible ? 1 : 0, count($unsoldForms));
+                    if ($eligible) {
+                        $form = $unsoldForms[0];
+                        $this->assertContains('action="admin_bids.php?auction_id=2&amp;status=active&amp;history=17&amp;history_search=A%22%3C%26%25_%3D" method="post"', $form);
+                        $this->assertContains('name="csrf_token" value="token&quot;&lt;&amp;"', $form);
+                        $this->assertContains('name="item_id" value="5"', $form);
+                        $this->assertContains('value="Mark unsold"', $form);
+                    }
+                    $this->assertContains('admin_bids.php?history=5&amp;auction_id=2&amp;status=active&amp;history_search=A%22%3C%26%25_%3D', $html);
+                }
+            }
+        }
+    }
+
     function testItemsSelectsEquipmentIdForInspection()
     {
         $db = new BiddingTestDatabase();
@@ -450,6 +493,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertEquals($db->items, $items);
         $this->assertEquals(PDO::FETCH_ASSOC, $db->fetchAllMode);
         $this->assertContains('SELECT ai.id, ai.equipment_item_id,', $db->calls[0][0]);
+        $this->assertContains('a.status AS auction_status', $db->calls[0][0]);
         $this->assertContains('JOIN equipment_items e ON e.id = ai.equipment_item_id', $db->calls[0][0]);
         $this->assertEquals(array(), $db->calls[0][1]);
     }

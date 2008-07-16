@@ -196,7 +196,7 @@ class Bidding
         if (!self::validItemStatus($status)) {
             throw new InvalidArgumentException('Invalid item status selection.');
         }
-        $sql = 'SELECT ai.id, ai.equipment_item_id, ai.status, ai.reserve_cents, ai.accepted_bid_id, ai.accepted_at, ai.reserve_waived, a.title AS auction_title, l.lot_number, e.title AS item_title, b.id AS bid_id, b.amount_cents, b.bidder_id FROM auction_items ai JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id LEFT JOIN bids b ON b.id = (SELECT b2.id FROM bids b2 WHERE b2.auction_item_id = ai.id ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1)';
+        $sql = 'SELECT ai.id, ai.equipment_item_id, ai.status, ai.reserve_cents, ai.accepted_bid_id, ai.accepted_at, ai.reserve_waived, a.title AS auction_title, a.status AS auction_status, l.lot_number, e.title AS item_title, b.id AS bid_id, b.amount_cents, b.bidder_id FROM auction_items ai JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id LEFT JOIN bids b ON b.id = (SELECT b2.id FROM bids b2 WHERE b2.auction_item_id = ai.id ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1)';
         $parameters = array();
         $conditions = array();
         if ($this->auctionId !== null) {

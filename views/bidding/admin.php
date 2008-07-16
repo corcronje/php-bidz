@@ -62,6 +62,9 @@ $filterQuery = count($filterParameters) ? '?' . implode('&', $filterParameters) 
 <form action="admin_bids.php<?php echo auction_h($filterQuery); ?>" method="post"><input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="action" value="open" /><input type="hidden" name="item_id" value="<?php echo auction_h($entry['id']); ?>" /><input type="submit" value="Open item" /></form>
 <?php } elseif (($entry['status'] === 'active' || $entry['status'] === 'unsold') && $entry['bid_id'] !== null) { ?>
 <form action="admin_bids.php<?php echo auction_h($filterQuery); ?>" method="post"><input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="action" value="accept" /><input type="hidden" name="item_id" value="<?php echo auction_h($entry['id']); ?>" /><input type="hidden" name="bid_id" value="<?php echo auction_h($entry['bid_id']); ?>" /><input type="submit" value="Accept highest bid" /></form>
+<?php } ?>
+<?php if ($entry['auction_status'] === 'closed' && ($entry['status'] === 'pending' || $entry['status'] === 'active')) { ?>
+<form action="admin_bids.php<?php echo auction_h($filterQuery); ?>" method="post"><input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="action" value="mark_unsold" /><input type="hidden" name="item_id" value="<?php echo auction_h($entry['id']); ?>" /><input type="submit" value="Mark unsold" /></form>
 <?php } ?></td></tr>
 <?php } ?></table>
 <?php if ($historyId !== '') { ?>
