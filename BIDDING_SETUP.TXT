@@ -37,8 +37,8 @@ an auction selection. Bidless items remain visible when they match. Invalid or
 unknown auction selections and malformed or unknown GET status values are
 rejected with HTTP 400. An empty status restores all statuses.
 
-History links and open, accept and reserve-waiver forms retain the auction,
-status, selected history and search where applicable. A direct item history
+History links and open, mark-unsold, accept and reserve-waiver forms retain the
+auction, status, selected history and search where applicable. A direct item history
 still shows that item's history even when it falls outside the table filters.
 Reserve-waiver confirmation can also find an item outside those filters.
 
@@ -61,3 +61,27 @@ highest bid again if it changes while acceptance is being prepared. Acceptance
 is allowed after an auction closes; it is never performed automatically.
 The bidding code only queues winner mail; configure and run the separate worker
 as described in MAIL_SETUP.TXT.
+
+Manually marking an item unsold
+------------------------------
+
+First save the auction's status as closed in the auction administration page.
+Reaching the start time or waiting for time to pass does not close an auction
+or sell its items. Then open admin_bids.php and use "Mark unsold" on a pending
+or active item belonging to that closed auction. The action is available with
+or without bids, regardless of the reserve, and requires an administrator's
+CSRF-protected POST. Scheduled or active auctions and sold, withdrawn or
+already-unsold items are rejected, even if an old form is submitted.
+
+The transaction locks and rechecks the saved auction before locking and
+rechecking the item, then verifies the administrator and changes only the
+item's status. No bid is deleted or modified, no sale is accepted and no winner
+mail is queued. Bid history and its search remain available. A current highest
+bid on an unsold item may still be accepted separately using the normal sale
+and explicit reserve-waiver workflow; sales are never timed or automatic.
+
+The mark-unsold form retains the auction, item status, selected history and
+history search in its URL, without clearing an existing reserve-waiver review.
+An item marked unsold disappears from pending/active filtered tables; select
+Unsold or All statuses to see it again. Its retained history can still be
+reviewed directly while other table filters remain selected.
