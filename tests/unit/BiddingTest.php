@@ -1,6 +1,7 @@
 <?php
 require_once dirname(__FILE__) . '/../../classes/Bidding.php';
 require_once dirname(__FILE__) . '/../../includes/auction_init.php';
+require_once dirname(__FILE__) . '/../../controllers/AdminBiddingController.php';
 
 class BiddingTestStatement
 {
@@ -12,6 +13,10 @@ class BiddingTestStatement
     {
         $this->values = $values;
         $this->db->calls[] = array($this->sql, $values);
+        $this->db->queryTransactions[] = $this->db->transaction;
+        if ($this->db->failUnsold && strpos($this->sql, "UPDATE auction_items SET status = 'unsold'") === 0) {
+            throw new PDOException('Item update failure');
+        }
         if ($this->db->failQueue && strpos($this->sql, 'INSERT INTO mail_queue') === 0) {
             throw new PDOException('Queue failure');
         }
@@ -39,7 +44,9 @@ class BiddingTestStatement
 class BiddingTestDatabase
 {
     var $calls = array();
+    var $queryTransactions = array();
     var $transaction = '';
+    var $failUnsold = false;
     var $failQueue = false;
     var $fetchAllMode = null;
     var $items = array();
@@ -55,6 +62,164 @@ class BiddingTestDatabase
 
 class BiddingTest extends PHPUnit_Framework_TestCase
 {
+    function testUnsoldActionRequiresPostCsrfValidItemAndExplicitAction()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        $valid = array('csrf_token' => 'token', 'item_id' => '2', 'action' => 'mark_unsold');
+        $cases = array(array('GET', $valid), array('HEAD', $valid));
+        foreach (array('csrf_token' => array(null, '', 'wrong', array('token')),
+            'item_id' => array(null, '', '0', '01', '4294967296', array('2'), '2 OR 1=1'),
+            'action' => array(null, '', 'accept', array('mark_unsold'))) as $field => $values) {
+            foreach ($values as $value) {
+                $input = $valid;
+                if ($value === null) { unset($input[$field]); }
+                else { $input[$field] = $value; }
+                $cases[] = array('POST', $input);
+            }
+        }
+        foreach ($cases as $case) {
+            $db = new BiddingTestDatabase();
+            $controller = new AdminBiddingController(new Bidding($db));
+            try {
+                $controller->markUnsold($case[0], $case[1], '3');
+                $this->fail('Invalid unsold request accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals(array(), $db->calls);
+                $this->assertEquals('', $db->transaction);
+            }
+        }
+    }
+
+    function testUnsoldActionRetainsQueryAndWaiverStateAndUsesAdministratorId()
+    {
+        $waiver = array('item_id' => '8', 'bid_id' => '9', 'reserve' => '200');
+        $_SESSION = array('account_csrf' => 'token', 'bid_waiver' => $waiver);
+        $selection = array('auction_id' => '2', 'status' => 'active', 'history' => '8', 'history_search' => 'Smith');
+        $previousGet = $_GET;
+        $_GET = $selection;
+        $db = new BiddingTestDatabase();
+        $db->auction['status'] = 'closed';
+        $db->user['role'] = 'admin';
+        $controller = new AdminBiddingController(new Bidding($db));
+        $controller->markUnsold('POST', array('csrf_token' => 'token', 'item_id' => '2',
+            'action' => 'mark_unsold', 'admin_id' => '99'), '3');
+        $this->assertEquals('commit', $db->transaction);
+        $this->assertEquals(array('3'), $db->calls[3][1]);
+        $this->assertEquals($waiver, $_SESSION['bid_waiver']);
+        $this->assertEquals($selection, $_GET);
+        $_GET = $previousGet;
+    }
+
+    function testUnsoldActionRejectsOpenAuctionSoldWithdrawnAndNonAdministrator()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        foreach (array('open', 'sold', 'withdrawn', 'bidder') as $case) {
+            $db = new BiddingTestDatabase();
+            $db->auction['status'] = $case === 'open' ? 'active' : 'closed';
+            $db->item['status'] = ($case === 'sold' || $case === 'withdrawn') ? $case : 'active';
+            $db->user['role'] = $case === 'bidder' ? 'bidder' : 'admin';
+            $controller = new AdminBiddingController(new Bidding($db));
+            try {
+                $controller->markUnsold('POST', array('csrf_token' => 'token', 'item_id' => '2', 'action' => 'mark_unsold'), '3');
+                $this->fail('Ineligible unsold request accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('rollback', $db->transaction);
+                foreach ($db->calls as $call) {
+                    $this->assertNotContains('UPDATE ', $call[0]);
+                }
+            }
+        }
+    }
+
+    function testMarkUnsoldLocksAndRechecksClosedAuctionBeforeItemAndRetainsBids()
+    {
+        foreach (array('pending', 'active') as $status) {
+            $db = new BiddingTestDatabase();
+            $db->auction['status'] = 'closed';
+            $db->item['status'] = $status;
+            $db->user['role'] = 'admin';
+            $db->highest = array('id' => '7', 'bidder_id' => '4', 'amount_cents' => '150');
+            $db->items = array($db->highest);
+            $bidding = new Bidding($db);
+            $bidding->markUnsold('2', '3');
+            $this->assertEquals('commit', $db->transaction);
+            $this->assertEquals(array('begin', 'begin', 'begin', 'begin', 'begin'), $db->queryTransactions);
+            $this->assertEquals(array(
+                array('SELECT auction_id FROM auction_items WHERE id = ?', array('2')),
+                array('SELECT id, status, starts_at, UTC_TIMESTAMP() AS now_utc FROM auctions WHERE id = ? FOR UPDATE', array('1')),
+                array('SELECT * FROM auction_items WHERE id = ? AND auction_id = ? FOR UPDATE', array('2', '1')),
+                array('SELECT id, role, is_blocked, email FROM users WHERE id = ? FOR UPDATE', array('3')),
+                array("UPDATE auction_items SET status = 'unsold' WHERE id = ?", array('2'))
+            ), $db->calls);
+            $this->assertEquals(array($db->highest), $bidding->history('2'));
+        }
+        $db = new BiddingTestDatabase();
+        $db->auction['status'] = 'closed';
+        $db->user['role'] = 'admin';
+        $bidding = new Bidding($db);
+        $bidding->markUnsold('2', '3');
+        $this->assertEquals('commit', $db->transaction);
+    }
+
+    function testMarkUnsoldRejectsAuctionsNotSavedAsClosedAndIneligibleItems()
+    {
+        $cases = array(
+            array('active', 'active'), array('scheduled', 'pending'),
+            array('closed', 'sold'), array('closed', 'withdrawn'), array('closed', 'unsold')
+        );
+        foreach ($cases as $case) {
+            $db = new BiddingTestDatabase();
+            $db->auction['status'] = $case[0];
+            $db->item['status'] = $case[1];
+            $db->user['role'] = 'admin';
+            $bidding = new Bidding($db);
+            try {
+                $bidding->markUnsold('2', '3');
+                $this->fail('Ineligible item marked unsold.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('rollback', $db->transaction);
+                $this->assertEquals(4, count($db->calls));
+            }
+        }
+    }
+
+    function testMarkUnsoldRechecksItemAndAdministratorUnderLock()
+    {
+        foreach (array('missing', 'bidder', 'blocked') as $case) {
+            $db = new BiddingTestDatabase();
+            $db->auction['status'] = 'closed';
+            $db->user['role'] = 'admin';
+            if ($case === 'missing') { $db->item = false; }
+            if ($case === 'bidder') { $db->user['role'] = 'bidder'; }
+            if ($case === 'blocked') { $db->user['is_blocked'] = '1'; }
+            $bidding = new Bidding($db);
+            try {
+                $bidding->markUnsold('2', '3');
+                $this->fail('Missing item or unauthorized administrator accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('rollback', $db->transaction);
+                foreach ($db->calls as $call) {
+                    $this->assertNotContains('UPDATE ', $call[0]);
+                }
+            }
+        }
+    }
+
+    function testMarkUnsoldRollsBackFailedUpdate()
+    {
+        $db = new BiddingTestDatabase();
+        $db->auction['status'] = 'closed';
+        $db->user['role'] = 'admin';
+        $db->failUnsold = true;
+        $bidding = new Bidding($db);
+        try {
+            $bidding->markUnsold('2', '3');
+            $this->fail('Failed unsold update committed.');
+        } catch (PDOException $exception) {
+            $this->assertEquals('rollback', $db->transaction);
+        }
+    }
+
     function testItemStatusFilterComposesWithAuctionWithoutChangingHistory()
     {
         $db = new BiddingTestDatabase();
@@ -155,7 +320,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $message = '';
         $csrfToken = 'token';
         $confirmation = array('item_id' => '4', 'bid_id' => '9');
-        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
+        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
         $pending = $entry;
         $pending['id'] = '5';
         $pending['status'] = 'pending';
@@ -186,7 +351,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $message = '';
         $csrfToken = 'token';
         $confirmation = false;
-        $items = array(array('id' => '5', 'equipment_item_id' => '10', 'status' => 'pending', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => null, 'reserve_cents' => null));
+        $items = array(array('id' => '5', 'equipment_item_id' => '10', 'status' => 'pending', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => null, 'reserve_cents' => null));
         $historyId = '';
         $historySearch = '';
         $history = array();
@@ -207,7 +372,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $message = '';
         $csrfToken = 'token';
         $confirmation = false;
-        $items = array(array('id' => '5', 'equipment_item_id' => '10', 'status' => 'pending', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => null, 'reserve_cents' => null));
+        $items = array(array('id' => '5', 'equipment_item_id' => '10', 'status' => 'pending', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => null, 'reserve_cents' => null));
         $historyId = '17';
         $historySearch = 'A"<&%_=';
         $history = array();
@@ -240,7 +405,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $message = '';
         $csrfToken = 'token';
         $confirmation = array('item_id' => '4', 'bid_id' => '9');
-        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
+        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
         $pending = $entry;
         $pending['id'] = '5';
         $pending['status'] = 'pending';
@@ -276,6 +441,49 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertNotContains('name="auction_id" value=', $html);
     }
 
+    function testUnsoldFormOnlyAppearsForClosedAuctionPendingOrActiveItems()
+    {
+        $selectedAuction = '2';
+        $selectedStatus = 'active';
+        $auctions = array();
+        $message = '';
+        $csrfToken = 'token"<&';
+        $confirmation = false;
+        $historyId = '17';
+        $historySearch = 'A"<&%_=';
+        $history = array();
+        foreach (array('scheduled', 'active', 'closed') as $auctionStatus) {
+            foreach (Bidding::itemStatuses() as $status) {
+                foreach (array(null, '9') as $bidId) {
+                    $items = array(array('id' => '5', 'equipment_item_id' => '10',
+                        'status' => $status, 'auction_status' => $auctionStatus,
+                        'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item',
+                        'bid_id' => $bidId, 'amount_cents' => '100', 'bidder_id' => '3',
+                        'reserve_cents' => null, 'accepted_at' => '2008-07-14 10:00:00', 'reserve_waived' => '0'));
+                    ob_start();
+                    require dirname(__FILE__) . '/../../views/bidding/admin.php';
+                    $html = ob_get_clean();
+                    $matches = array();
+                    preg_match_all('/<form[^>]*>.*?<\\/form>/s', $html, $matches);
+                    $unsoldForms = array();
+                    foreach ($matches[0] as $form) {
+                        if (strpos($form, 'name="action" value="mark_unsold"') !== false) { $unsoldForms[] = $form; }
+                    }
+                    $eligible = $auctionStatus === 'closed' && ($status === 'pending' || $status === 'active');
+                    $this->assertEquals($eligible ? 1 : 0, count($unsoldForms));
+                    if ($eligible) {
+                        $form = $unsoldForms[0];
+                        $this->assertContains('action="admin_bids.php?auction_id=2&amp;status=active&amp;history=17&amp;history_search=A%22%3C%26%25_%3D" method="post"', $form);
+                        $this->assertContains('name="csrf_token" value="token&quot;&lt;&amp;"', $form);
+                        $this->assertContains('name="item_id" value="5"', $form);
+                        $this->assertContains('value="Mark unsold"', $form);
+                    }
+                    $this->assertContains('admin_bids.php?history=5&amp;auction_id=2&amp;status=active&amp;history_search=A%22%3C%26%25_%3D', $html);
+                }
+            }
+        }
+    }
+
     function testItemsSelectsEquipmentIdForInspection()
     {
         $db = new BiddingTestDatabase();
@@ -285,6 +493,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertEquals($db->items, $items);
         $this->assertEquals(PDO::FETCH_ASSOC, $db->fetchAllMode);
         $this->assertContains('SELECT ai.id, ai.equipment_item_id,', $db->calls[0][0]);
+        $this->assertContains('a.status AS auction_status', $db->calls[0][0]);
         $this->assertContains('JOIN equipment_items e ON e.id = ai.equipment_item_id', $db->calls[0][0]);
         $this->assertEquals(array(), $db->calls[0][1]);
     }
