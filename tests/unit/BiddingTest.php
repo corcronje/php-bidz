@@ -17,6 +17,10 @@ class BiddingTestStatement
         if ($this->db->failUnsold && strpos($this->sql, "UPDATE auction_items SET status = 'unsold'") === 0) {
             throw new PDOException('Item update failure');
         }
+        if (strpos($this->sql, "UPDATE auction_items SET status = 'withdrawn'") === 0) {
+            if ($this->db->failWithdraw) { throw new PDOException('Item update failure'); }
+            $this->db->item['status'] = 'withdrawn';
+        }
         if ($this->db->failQueue && strpos($this->sql, 'INSERT INTO mail_queue') === 0) {
             throw new PDOException('Queue failure');
         }
@@ -47,6 +51,7 @@ class BiddingTestDatabase
     var $queryTransactions = array();
     var $transaction = '';
     var $failUnsold = false;
+    var $failWithdraw = false;
     var $failQueue = false;
     var $fetchAllMode = null;
     var $items = array();
@@ -62,6 +67,99 @@ class BiddingTestDatabase
 
 class BiddingTest extends PHPUnit_Framework_TestCase
 {
+    function testWithdrawLocksAuctionBeforeItemAndRetainsBidHistory()
+    {
+        foreach (array('scheduled', 'active') as $auctionStatus) {
+            foreach (array('pending', 'active') as $status) {
+                foreach (array(false, array('id' => '7', 'bidder_id' => '4', 'amount_cents' => '150')) as $highest) {
+                    $db = new BiddingTestDatabase();
+                    $db->auction['status'] = $auctionStatus;
+                    $db->item['status'] = $status;
+                    $db->user['role'] = 'admin';
+                    $db->highest = $highest;
+                    $db->items = $highest ? array($highest) : array();
+                    $bidding = new Bidding($db);
+                    $bidding->withdraw('2', '3');
+                    $this->assertEquals('commit', $db->transaction);
+                    $this->assertEquals(array('begin', 'begin', 'begin', 'begin', 'begin'), $db->queryTransactions);
+                    $this->assertEquals(array(
+                        array('SELECT auction_id FROM auction_items WHERE id = ?', array('2')),
+                        array('SELECT id, status, starts_at, UTC_TIMESTAMP() AS now_utc FROM auctions WHERE id = ? FOR UPDATE', array('1')),
+                        array('SELECT * FROM auction_items WHERE id = ? AND auction_id = ? FOR UPDATE', array('2', '1')),
+                        array('SELECT id, role, is_blocked, email FROM users WHERE id = ? FOR UPDATE', array('3')),
+                        array("UPDATE auction_items SET status = 'withdrawn' WHERE id = ?", array('2'))
+                    ), $db->calls);
+                    $this->assertEquals($db->items, $bidding->history('2'));
+                }
+            }
+        }
+    }
+
+    function testWithdrawRechecksItemAuctionAndAdministratorUnderLock()
+    {
+        foreach (array('item', 'auction', 'missing_admin', 'bidder', 'blocked') as $case) {
+            $db = new BiddingTestDatabase();
+            $db->user['role'] = 'admin';
+            if ($case === 'item') { $db->item = false; }
+            if ($case === 'auction') { $db->auction = false; }
+            if ($case === 'missing_admin') { $db->user = false; }
+            if ($case === 'bidder') { $db->user['role'] = 'bidder'; }
+            if ($case === 'blocked') { $db->user['is_blocked'] = '1'; }
+            $bidding = new Bidding($db);
+            try {
+                $bidding->withdraw('2', '3');
+                $this->fail('Missing record or unauthorized administrator accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('rollback', $db->transaction);
+                foreach ($db->calls as $call) {
+                    $this->assertNotContains('UPDATE ', $call[0]);
+                }
+            }
+        }
+    }
+
+    function testWithdrawRollsBackFailedUpdate()
+    {
+        $db = new BiddingTestDatabase();
+        $db->user['role'] = 'admin';
+        $db->failWithdraw = true;
+        $bidding = new Bidding($db);
+        try {
+            $bidding->withdraw('2', '3');
+            $this->fail('Failed withdrawal committed.');
+        } catch (PDOException $exception) {
+            $this->assertEquals('rollback', $db->transaction);
+            $this->assertEquals('active', $db->item['status']);
+        }
+    }
+
+    function testWithdrawnItemRejectsFurtherBidsAndSales()
+    {
+        $db = new BiddingTestDatabase();
+        $db->user['role'] = 'admin';
+        $bidding = new Bidding($db);
+        $bidding->withdraw('2', '3');
+        $db->calls = array();
+        $db->user['role'] = 'bidder';
+        try {
+            $bidding->place('2', '3', '2.00');
+            $this->fail('Withdrawn item accepted a bid.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertEquals('rollback', $db->transaction);
+        }
+        $db->user['role'] = 'admin';
+        try {
+            $bidding->accept('2', '7', '3', false, null);
+            $this->fail('Withdrawn item accepted for sale.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertEquals('rollback', $db->transaction);
+        }
+        foreach ($db->calls as $call) {
+            $this->assertNotContains('INSERT ', $call[0]);
+            $this->assertNotContains('UPDATE ', $call[0]);
+        }
+    }
+
     function testUnsoldActionRequiresPostCsrfValidItemAndExplicitAction()
     {
         $_SESSION = array('account_csrf' => 'token');

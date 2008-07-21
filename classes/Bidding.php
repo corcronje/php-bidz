@@ -123,6 +123,26 @@ class Bidding
         }
     }
 
+    public function withdraw($itemId, $adminId)
+    {
+        $this->db->beginTransaction();
+        try {
+            $locked = $this->lockItem($itemId);
+            $this->lockUser($adminId, 'admin');
+            if ($locked[0]['status'] === 'closed') {
+                throw new InvalidArgumentException('Use Mark unsold for items in a closed auction.');
+            }
+            if ($locked[1]['status'] !== 'pending' && $locked[1]['status'] !== 'active') {
+                throw new InvalidArgumentException('Only a pending or active item can be withdrawn.');
+            }
+            $this->query("UPDATE auction_items SET status = 'withdrawn' WHERE id = ?", array($itemId));
+            $this->db->commit();
+        } catch (Exception $exception) {
+            $this->db->rollBack();
+            throw $exception;
+        }
+    }
+
     public function markUnsold($itemId, $adminId)
     {
         $this->db->beginTransaction();
