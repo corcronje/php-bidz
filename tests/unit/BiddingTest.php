@@ -67,6 +67,98 @@ class BiddingTestDatabase
 
 class BiddingTest extends PHPUnit_Framework_TestCase
 {
+    function testWithdrawActionRequiresPostCsrfValidItemAndExplicitAction()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        $valid = array('csrf_token' => 'token', 'item_id' => '2', 'action' => 'withdraw');
+        $cases = array(array('GET', $valid), array('HEAD', $valid));
+        foreach (array('csrf_token' => array(null, '', 'wrong', array('token')),
+            'item_id' => array(null, '', '0', '01', '4294967296', array('2'), '2 OR 1=1'),
+            'action' => array(null, '', 'mark_unsold', array('withdraw'))) as $field => $values) {
+            foreach ($values as $value) {
+                $input = $valid;
+                if ($value === null) { unset($input[$field]); }
+                else { $input[$field] = $value; }
+                $cases[] = array('POST', $input);
+            }
+        }
+        foreach ($cases as $case) {
+            $db = new BiddingTestDatabase();
+            $controller = new AdminBiddingController(new Bidding($db));
+            try {
+                $controller->withdraw($case[0], $case[1], '3');
+                $this->fail('Invalid withdrawal request accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals(array(), $db->calls);
+                $this->assertEquals('', $db->transaction);
+            }
+        }
+    }
+
+    function testWithdrawActionRetainsFiltersAndWaiverAndUsesAuthenticatedAdministrator()
+    {
+        $waiver = array('item_id' => '8', 'bid_id' => '9', 'reserve' => '200');
+        $_SESSION = array('account_csrf' => 'token', 'bid_waiver' => $waiver);
+        $selection = array('auction_id' => '2', 'status' => 'active', 'history' => '8', 'history_search' => 'Smith');
+        $previousGet = $_GET;
+        $_GET = $selection;
+        $db = new BiddingTestDatabase();
+        $db->user['role'] = 'admin';
+        $controller = new AdminBiddingController(new Bidding($db));
+        $controller->withdraw('POST', array('csrf_token' => 'token', 'item_id' => '2',
+            'action' => 'withdraw', 'admin_id' => '99'), '3');
+        $this->assertEquals('commit', $db->transaction);
+        $this->assertEquals(array('3'), $db->calls[3][1]);
+        $this->assertEquals($waiver, $_SESSION['bid_waiver']);
+        $this->assertEquals($selection, $_GET);
+        $_GET = $previousGet;
+    }
+
+    function testWithdrawActionRejectsClosedAuctionsAndIneligibleItems()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        foreach (array('scheduled', 'active', 'closed') as $auctionStatus) {
+            foreach (Bidding::itemStatuses() as $status) {
+                if ($auctionStatus !== 'closed' && ($status === 'pending' || $status === 'active')) { continue; }
+                $db = new BiddingTestDatabase();
+                $db->auction['status'] = $auctionStatus;
+                $db->item['status'] = $status;
+                $db->user['role'] = 'admin';
+                $controller = new AdminBiddingController(new Bidding($db));
+                try {
+                    $controller->withdraw('POST', array('csrf_token' => 'token', 'item_id' => '2', 'action' => 'withdraw'), '3');
+                    $this->fail('Ineligible item withdrawn.');
+                } catch (InvalidArgumentException $exception) {
+                    $this->assertEquals('rollback', $db->transaction);
+                    $this->assertEquals(4, count($db->calls));
+                    if ($auctionStatus === 'closed') {
+                        $this->assertContains('Mark unsold', $exception->getMessage());
+                    }
+                }
+            }
+        }
+    }
+
+    function testWithdrawActionRejectsUnauthorizedAdministrators()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        foreach (array('bidder', 'blocked') as $case) {
+            $db = new BiddingTestDatabase();
+            $db->user['role'] = $case === 'bidder' ? 'bidder' : 'admin';
+            $db->user['is_blocked'] = $case === 'blocked' ? '1' : '0';
+            $controller = new AdminBiddingController(new Bidding($db));
+            try {
+                $controller->withdraw('POST', array('csrf_token' => 'token', 'item_id' => '2', 'action' => 'withdraw'), '3');
+                $this->fail('Unauthorized withdrawal accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('rollback', $db->transaction);
+                foreach ($db->calls as $call) {
+                    $this->assertNotContains('UPDATE ', $call[0]);
+                }
+            }
+        }
+    }
+
     function testWithdrawLocksAuctionBeforeItemAndRetainsBidHistory()
     {
         foreach (array('scheduled', 'active') as $auctionStatus) {

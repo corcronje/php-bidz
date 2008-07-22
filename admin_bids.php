@@ -41,6 +41,10 @@ try {
             if ($action === 'open') {
                 $bidding->openPending($itemId, $admin['id']);
                 $message = 'Item opened.';
+            } elseif ($action === 'withdraw') {
+                $controller = new AdminBiddingController($bidding);
+                $controller->withdraw($_SERVER['REQUEST_METHOD'], $_POST, $admin['id']);
+                $message = 'Item withdrawn. Bid history retained.';
             } elseif ($action === 'mark_unsold') {
                 $controller = new AdminBiddingController($bidding);
                 $controller->markUnsold($_SERVER['REQUEST_METHOD'], $_POST, $admin['id']);
