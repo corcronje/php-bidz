@@ -526,7 +526,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertContains('<option value="">All auctions</option>', $html);
         $this->assertContains('<option value="2" selected="selected">&lt;Selected&gt; (#2)</option>', $html);
         $this->assertContains('admin_bids.php?history=4&amp;auction_id=2', $html);
-        $this->assertEquals(3, substr_count($html, 'action="admin_bids.php?auction_id=2&amp;history=4" method="post"'));
+        $this->assertEquals(5, substr_count($html, 'action="admin_bids.php?auction_id=2&amp;history=4" method="post"'));
         $this->assertContains('name="action" value="open"', $html);
         $this->assertContains('name="action" value="accept"', $html);
         $this->assertContains('name="action" value="confirm_waiver"', $html);
@@ -549,6 +549,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         require dirname(__FILE__) . '/../../views/bidding/admin.php';
         $html = ob_get_clean();
         $this->assertContains('action="admin_bids.php" method="post"', $html);
+        $this->assertContains('name="action" value="withdraw"', $html);
         $this->assertContains('admin_bids.php?history=5"', $html);
         $this->assertNotContains('auction_id=2', $html);
         $this->assertNotContains('Search history', $html);
@@ -618,7 +619,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertContains('name="status" value="active"', $html);
         $this->assertContains('admin_bids.php?history=4&amp;auction_id=2&amp;status=active&amp;history_search=A%22%3C%26%25_%3D', $html);
         $this->assertContains('admin_bids.php?history=17&amp;auction_id=2&amp;status=active">Clear search</a>', $html);
-        $this->assertEquals(3, substr_count($html, 'action="admin_bids.php?auction_id=2&amp;status=active&amp;history=17&amp;history_search=A%22%3C%26%25_%3D" method="post"'));
+        $this->assertEquals(5, substr_count($html, 'action="admin_bids.php?auction_id=2&amp;status=active&amp;history=17&amp;history_search=A%22%3C%26%25_%3D" method="post"'));
 
         $selectedAuction = null;
         $items = array();
@@ -629,6 +630,50 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertContains('No items match the selected filters.', $html);
         $this->assertContains('admin_bids.php?history=17&amp;status=active">Clear search</a>', $html);
         $this->assertNotContains('name="auction_id" value=', $html);
+    }
+
+    function testWithdrawFormOnlyAppearsForNonClosedAuctionPendingOrActiveItems()
+    {
+        $selectedAuction = '2';
+        $selectedStatus = 'active';
+        $auctions = array();
+        $message = '';
+        $csrfToken = 'token"<&';
+        $confirmation = false;
+        $historyId = '17';
+        $historySearch = 'A"<&%_=';
+        $history = array();
+        foreach (array('scheduled', 'active', 'closed') as $auctionStatus) {
+            foreach (Bidding::itemStatuses() as $status) {
+                foreach (array(null, '9') as $bidId) {
+                    $items = array(array('id' => '5', 'equipment_item_id' => '10',
+                        'status' => $status, 'auction_status' => $auctionStatus,
+                        'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item',
+                        'bid_id' => $bidId, 'amount_cents' => '100', 'bidder_id' => '3',
+                        'reserve_cents' => null, 'accepted_at' => '2008-07-23 10:00:00', 'reserve_waived' => '0'));
+                    ob_start();
+                    require dirname(__FILE__) . '/../../views/bidding/admin.php';
+                    $html = ob_get_clean();
+                    $matches = array();
+                    preg_match_all('/<form[^>]*>.*?<\\/form>/s', $html, $matches);
+                    $withdrawForms = array();
+                    foreach ($matches[0] as $form) {
+                        if (strpos($form, 'name="action" value="withdraw"') !== false) { $withdrawForms[] = $form; }
+                    }
+                    $eligible = $auctionStatus !== 'closed' && ($status === 'pending' || $status === 'active');
+                    $this->assertEquals($eligible ? 1 : 0, count($withdrawForms));
+                    if ($eligible) {
+                        $form = $withdrawForms[0];
+                        $this->assertContains('action="admin_bids.php?auction_id=2&amp;status=active&amp;history=17&amp;history_search=A%22%3C%26%25_%3D" method="post"', $form);
+                        $this->assertContains('name="csrf_token" value="token&quot;&lt;&amp;"', $form);
+                        $this->assertContains('name="item_id" value="5"', $form);
+                        $this->assertContains('value="Withdraw item"', $form);
+                        $this->assertNotContains('name="action" value="mark_unsold"', $html);
+                    }
+                    $this->assertContains('admin_bids.php?history=5&amp;auction_id=2&amp;status=active&amp;history_search=A%22%3C%26%25_%3D', $html);
+                }
+            }
+        }
     }
 
     function testUnsoldFormOnlyAppearsForClosedAuctionPendingOrActiveItems()
