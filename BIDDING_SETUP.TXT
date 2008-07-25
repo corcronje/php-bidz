@@ -37,7 +37,7 @@ an auction selection. Bidless items remain visible when they match. Invalid or
 unknown auction selections and malformed or unknown GET status values are
 rejected with HTTP 400. An empty status restores all statuses.
 
-History links and open, mark-unsold, accept and reserve-waiver forms retain the
+History links and open, withdraw, mark-unsold, accept and reserve-waiver forms retain the
 auction, status, selected history and search where applicable. A direct item history
 still shows that item's history even when it falls outside the table filters.
 Reserve-waiver confirmation can also find an item outside those filters.
@@ -61,6 +61,32 @@ highest bid again if it changes while acceptance is being prepared. Acceptance
 is allowed after an auction closes; it is never performed automatically.
 The bidding code only queues winner mail; configure and run the separate worker
 as described in MAIL_SETUP.TXT.
+
+Manually withdrawing an item
+---------------------------
+
+In admin_bids.php, use "Withdraw item" on a pending or active item whose
+auction is not closed. Scheduled and active auctions both qualify, before or
+after their start time, with or without bids and regardless of the reserve.
+The form is shown only for eligible items. The action requires an unblocked
+administrator and an explicit CSRF-protected POST; sold, unsold and already-
+withdrawn items are rejected even if an old form is submitted. For a closed
+auction, use the existing "Mark unsold" flow instead.
+
+Withdrawal uses a transaction and the same auction-before-item row locks as
+bidding. It rechecks the saved auction and item status and the administrator
+under lock, then changes only the item's status to withdrawn. A concurrent bid
+that completes first is retained; a bid after withdrawal sees the withdrawn
+status and is rejected. No bids are deleted or changed, no sale is accepted,
+and no winner mail is queued. Withdrawn items cannot be opened or accepted for
+sale through the existing bidding actions.
+
+The withdrawal form retains auction, item status, selected history and history
+search in its URL, and does not clear an existing reserve-waiver review.
+Withdrawal does not bypass the normal sale or explicit reserve-waiver checks.
+The item disappears from pending/active filtered tables; select Withdrawn or
+All statuses to see it again. Its retained bid history and bidder search remain
+available directly even when the item falls outside the current table filters.
 
 Manually marking an item unsold
 ------------------------------

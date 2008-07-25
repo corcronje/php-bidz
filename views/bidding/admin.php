@@ -65,6 +65,9 @@ $filterQuery = count($filterParameters) ? '?' . implode('&', $filterParameters) 
 <?php } ?>
 <?php if ($entry['auction_status'] === 'closed' && ($entry['status'] === 'pending' || $entry['status'] === 'active')) { ?>
 <form action="admin_bids.php<?php echo auction_h($filterQuery); ?>" method="post"><input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="action" value="mark_unsold" /><input type="hidden" name="item_id" value="<?php echo auction_h($entry['id']); ?>" /><input type="submit" value="Mark unsold" /></form>
+<?php } ?>
+<?php if ($entry['auction_status'] !== 'closed' && ($entry['status'] === 'pending' || $entry['status'] === 'active')) { ?>
+<form action="admin_bids.php<?php echo auction_h($filterQuery); ?>" method="post"><input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="action" value="withdraw" /><input type="hidden" name="item_id" value="<?php echo auction_h($entry['id']); ?>" /><input type="submit" value="Withdraw item" /></form>
 <?php } ?></td></tr>
 <?php } ?></table>
 <?php if ($historyId !== '') { ?>

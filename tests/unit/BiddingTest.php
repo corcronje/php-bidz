@@ -17,6 +17,10 @@ class BiddingTestStatement
         if ($this->db->failUnsold && strpos($this->sql, "UPDATE auction_items SET status = 'unsold'") === 0) {
             throw new PDOException('Item update failure');
         }
+        if (strpos($this->sql, "UPDATE auction_items SET status = 'withdrawn'") === 0) {
+            if ($this->db->failWithdraw) { throw new PDOException('Item update failure'); }
+            $this->db->item['status'] = 'withdrawn';
+        }
         if ($this->db->failQueue && strpos($this->sql, 'INSERT INTO mail_queue') === 0) {
             throw new PDOException('Queue failure');
         }
@@ -47,6 +51,7 @@ class BiddingTestDatabase
     var $queryTransactions = array();
     var $transaction = '';
     var $failUnsold = false;
+    var $failWithdraw = false;
     var $failQueue = false;
     var $fetchAllMode = null;
     var $items = array();
@@ -62,6 +67,191 @@ class BiddingTestDatabase
 
 class BiddingTest extends PHPUnit_Framework_TestCase
 {
+    function testWithdrawActionRequiresPostCsrfValidItemAndExplicitAction()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        $valid = array('csrf_token' => 'token', 'item_id' => '2', 'action' => 'withdraw');
+        $cases = array(array('GET', $valid), array('HEAD', $valid));
+        foreach (array('csrf_token' => array(null, '', 'wrong', array('token')),
+            'item_id' => array(null, '', '0', '01', '4294967296', array('2'), '2 OR 1=1'),
+            'action' => array(null, '', 'mark_unsold', array('withdraw'))) as $field => $values) {
+            foreach ($values as $value) {
+                $input = $valid;
+                if ($value === null) { unset($input[$field]); }
+                else { $input[$field] = $value; }
+                $cases[] = array('POST', $input);
+            }
+        }
+        foreach ($cases as $case) {
+            $db = new BiddingTestDatabase();
+            $controller = new AdminBiddingController(new Bidding($db));
+            try {
+                $controller->withdraw($case[0], $case[1], '3');
+                $this->fail('Invalid withdrawal request accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals(array(), $db->calls);
+                $this->assertEquals('', $db->transaction);
+            }
+        }
+    }
+
+    function testWithdrawActionRetainsFiltersAndWaiverAndUsesAuthenticatedAdministrator()
+    {
+        $waiver = array('item_id' => '8', 'bid_id' => '9', 'reserve' => '200');
+        $_SESSION = array('account_csrf' => 'token', 'bid_waiver' => $waiver);
+        $selection = array('auction_id' => '2', 'status' => 'active', 'history' => '8', 'history_search' => 'Smith');
+        $previousGet = $_GET;
+        $_GET = $selection;
+        $db = new BiddingTestDatabase();
+        $db->user['role'] = 'admin';
+        $controller = new AdminBiddingController(new Bidding($db));
+        $controller->withdraw('POST', array('csrf_token' => 'token', 'item_id' => '2',
+            'action' => 'withdraw', 'admin_id' => '99'), '3');
+        $this->assertEquals('commit', $db->transaction);
+        $this->assertEquals(array('3'), $db->calls[3][1]);
+        $this->assertEquals($waiver, $_SESSION['bid_waiver']);
+        $this->assertEquals($selection, $_GET);
+        $_GET = $previousGet;
+    }
+
+    function testWithdrawActionRejectsClosedAuctionsAndIneligibleItems()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        foreach (array('scheduled', 'active', 'closed') as $auctionStatus) {
+            foreach (Bidding::itemStatuses() as $status) {
+                if ($auctionStatus !== 'closed' && ($status === 'pending' || $status === 'active')) { continue; }
+                $db = new BiddingTestDatabase();
+                $db->auction['status'] = $auctionStatus;
+                $db->item['status'] = $status;
+                $db->user['role'] = 'admin';
+                $controller = new AdminBiddingController(new Bidding($db));
+                try {
+                    $controller->withdraw('POST', array('csrf_token' => 'token', 'item_id' => '2', 'action' => 'withdraw'), '3');
+                    $this->fail('Ineligible item withdrawn.');
+                } catch (InvalidArgumentException $exception) {
+                    $this->assertEquals('rollback', $db->transaction);
+                    $this->assertEquals(4, count($db->calls));
+                    if ($auctionStatus === 'closed') {
+                        $this->assertContains('Mark unsold', $exception->getMessage());
+                    }
+                }
+            }
+        }
+    }
+
+    function testWithdrawActionRejectsUnauthorizedAdministrators()
+    {
+        $_SESSION = array('account_csrf' => 'token');
+        foreach (array('bidder', 'blocked') as $case) {
+            $db = new BiddingTestDatabase();
+            $db->user['role'] = $case === 'bidder' ? 'bidder' : 'admin';
+            $db->user['is_blocked'] = $case === 'blocked' ? '1' : '0';
+            $controller = new AdminBiddingController(new Bidding($db));
+            try {
+                $controller->withdraw('POST', array('csrf_token' => 'token', 'item_id' => '2', 'action' => 'withdraw'), '3');
+                $this->fail('Unauthorized withdrawal accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('rollback', $db->transaction);
+                foreach ($db->calls as $call) {
+                    $this->assertNotContains('UPDATE ', $call[0]);
+                }
+            }
+        }
+    }
+
+    function testWithdrawLocksAuctionBeforeItemAndRetainsBidHistory()
+    {
+        foreach (array('scheduled', 'active') as $auctionStatus) {
+            foreach (array('pending', 'active') as $status) {
+                foreach (array(false, array('id' => '7', 'bidder_id' => '4', 'amount_cents' => '150')) as $highest) {
+                    $db = new BiddingTestDatabase();
+                    $db->auction['status'] = $auctionStatus;
+                    $db->item['status'] = $status;
+                    $db->user['role'] = 'admin';
+                    $db->highest = $highest;
+                    $db->items = $highest ? array($highest) : array();
+                    $bidding = new Bidding($db);
+                    $bidding->withdraw('2', '3');
+                    $this->assertEquals('commit', $db->transaction);
+                    $this->assertEquals(array('begin', 'begin', 'begin', 'begin', 'begin'), $db->queryTransactions);
+                    $this->assertEquals(array(
+                        array('SELECT auction_id FROM auction_items WHERE id = ?', array('2')),
+                        array('SELECT id, status, starts_at, UTC_TIMESTAMP() AS now_utc FROM auctions WHERE id = ? FOR UPDATE', array('1')),
+                        array('SELECT * FROM auction_items WHERE id = ? AND auction_id = ? FOR UPDATE', array('2', '1')),
+                        array('SELECT id, role, is_blocked, email FROM users WHERE id = ? FOR UPDATE', array('3')),
+                        array("UPDATE auction_items SET status = 'withdrawn' WHERE id = ?", array('2'))
+                    ), $db->calls);
+                    $this->assertEquals($db->items, $bidding->history('2'));
+                }
+            }
+        }
+    }
+
+    function testWithdrawRechecksItemAuctionAndAdministratorUnderLock()
+    {
+        foreach (array('item', 'auction', 'missing_admin', 'bidder', 'blocked') as $case) {
+            $db = new BiddingTestDatabase();
+            $db->user['role'] = 'admin';
+            if ($case === 'item') { $db->item = false; }
+            if ($case === 'auction') { $db->auction = false; }
+            if ($case === 'missing_admin') { $db->user = false; }
+            if ($case === 'bidder') { $db->user['role'] = 'bidder'; }
+            if ($case === 'blocked') { $db->user['is_blocked'] = '1'; }
+            $bidding = new Bidding($db);
+            try {
+                $bidding->withdraw('2', '3');
+                $this->fail('Missing record or unauthorized administrator accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('rollback', $db->transaction);
+                foreach ($db->calls as $call) {
+                    $this->assertNotContains('UPDATE ', $call[0]);
+                }
+            }
+        }
+    }
+
+    function testWithdrawRollsBackFailedUpdate()
+    {
+        $db = new BiddingTestDatabase();
+        $db->user['role'] = 'admin';
+        $db->failWithdraw = true;
+        $bidding = new Bidding($db);
+        try {
+            $bidding->withdraw('2', '3');
+            $this->fail('Failed withdrawal committed.');
+        } catch (PDOException $exception) {
+            $this->assertEquals('rollback', $db->transaction);
+            $this->assertEquals('active', $db->item['status']);
+        }
+    }
+
+    function testWithdrawnItemRejectsFurtherBidsAndSales()
+    {
+        $db = new BiddingTestDatabase();
+        $db->user['role'] = 'admin';
+        $bidding = new Bidding($db);
+        $bidding->withdraw('2', '3');
+        $db->calls = array();
+        $db->user['role'] = 'bidder';
+        try {
+            $bidding->place('2', '3', '2.00');
+            $this->fail('Withdrawn item accepted a bid.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertEquals('rollback', $db->transaction);
+        }
+        $db->user['role'] = 'admin';
+        try {
+            $bidding->accept('2', '7', '3', false, null);
+            $this->fail('Withdrawn item accepted for sale.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertEquals('rollback', $db->transaction);
+        }
+        foreach ($db->calls as $call) {
+            $this->assertNotContains('INSERT ', $call[0]);
+            $this->assertNotContains('UPDATE ', $call[0]);
+        }
+    }
+
     function testUnsoldActionRequiresPostCsrfValidItemAndExplicitAction()
     {
         $_SESSION = array('account_csrf' => 'token');
@@ -336,7 +526,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertContains('<option value="">All auctions</option>', $html);
         $this->assertContains('<option value="2" selected="selected">&lt;Selected&gt; (#2)</option>', $html);
         $this->assertContains('admin_bids.php?history=4&amp;auction_id=2', $html);
-        $this->assertEquals(3, substr_count($html, 'action="admin_bids.php?auction_id=2&amp;history=4" method="post"'));
+        $this->assertEquals(5, substr_count($html, 'action="admin_bids.php?auction_id=2&amp;history=4" method="post"'));
         $this->assertContains('name="action" value="open"', $html);
         $this->assertContains('name="action" value="accept"', $html);
         $this->assertContains('name="action" value="confirm_waiver"', $html);
@@ -359,6 +549,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         require dirname(__FILE__) . '/../../views/bidding/admin.php';
         $html = ob_get_clean();
         $this->assertContains('action="admin_bids.php" method="post"', $html);
+        $this->assertContains('name="action" value="withdraw"', $html);
         $this->assertContains('admin_bids.php?history=5"', $html);
         $this->assertNotContains('auction_id=2', $html);
         $this->assertNotContains('Search history', $html);
@@ -428,7 +619,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertContains('name="status" value="active"', $html);
         $this->assertContains('admin_bids.php?history=4&amp;auction_id=2&amp;status=active&amp;history_search=A%22%3C%26%25_%3D', $html);
         $this->assertContains('admin_bids.php?history=17&amp;auction_id=2&amp;status=active">Clear search</a>', $html);
-        $this->assertEquals(3, substr_count($html, 'action="admin_bids.php?auction_id=2&amp;status=active&amp;history=17&amp;history_search=A%22%3C%26%25_%3D" method="post"'));
+        $this->assertEquals(5, substr_count($html, 'action="admin_bids.php?auction_id=2&amp;status=active&amp;history=17&amp;history_search=A%22%3C%26%25_%3D" method="post"'));
 
         $selectedAuction = null;
         $items = array();
@@ -439,6 +630,50 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertContains('No items match the selected filters.', $html);
         $this->assertContains('admin_bids.php?history=17&amp;status=active">Clear search</a>', $html);
         $this->assertNotContains('name="auction_id" value=', $html);
+    }
+
+    function testWithdrawFormOnlyAppearsForNonClosedAuctionPendingOrActiveItems()
+    {
+        $selectedAuction = '2';
+        $selectedStatus = 'active';
+        $auctions = array();
+        $message = '';
+        $csrfToken = 'token"<&';
+        $confirmation = false;
+        $historyId = '17';
+        $historySearch = 'A"<&%_=';
+        $history = array();
+        foreach (array('scheduled', 'active', 'closed') as $auctionStatus) {
+            foreach (Bidding::itemStatuses() as $status) {
+                foreach (array(null, '9') as $bidId) {
+                    $items = array(array('id' => '5', 'equipment_item_id' => '10',
+                        'status' => $status, 'auction_status' => $auctionStatus,
+                        'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item',
+                        'bid_id' => $bidId, 'amount_cents' => '100', 'bidder_id' => '3',
+                        'reserve_cents' => null, 'accepted_at' => '2008-07-23 10:00:00', 'reserve_waived' => '0'));
+                    ob_start();
+                    require dirname(__FILE__) . '/../../views/bidding/admin.php';
+                    $html = ob_get_clean();
+                    $matches = array();
+                    preg_match_all('/<form[^>]*>.*?<\\/form>/s', $html, $matches);
+                    $withdrawForms = array();
+                    foreach ($matches[0] as $form) {
+                        if (strpos($form, 'name="action" value="withdraw"') !== false) { $withdrawForms[] = $form; }
+                    }
+                    $eligible = $auctionStatus !== 'closed' && ($status === 'pending' || $status === 'active');
+                    $this->assertEquals($eligible ? 1 : 0, count($withdrawForms));
+                    if ($eligible) {
+                        $form = $withdrawForms[0];
+                        $this->assertContains('action="admin_bids.php?auction_id=2&amp;status=active&amp;history=17&amp;history_search=A%22%3C%26%25_%3D" method="post"', $form);
+                        $this->assertContains('name="csrf_token" value="token&quot;&lt;&amp;"', $form);
+                        $this->assertContains('name="item_id" value="5"', $form);
+                        $this->assertContains('value="Withdraw item"', $form);
+                        $this->assertNotContains('name="action" value="mark_unsold"', $html);
+                    }
+                    $this->assertContains('admin_bids.php?history=5&amp;auction_id=2&amp;status=active&amp;history_search=A%22%3C%26%25_%3D', $html);
+                }
+            }
+        }
     }
 
     function testUnsoldFormOnlyAppearsForClosedAuctionPendingOrActiveItems()
