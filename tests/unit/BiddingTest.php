@@ -410,6 +410,17 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         }
     }
 
+    function testItemsSelectsHighestBidderNamesWithoutContactDetails()
+    {
+        $db = new BiddingTestDatabase();
+        $bidding = new Bidding($db);
+        $bidding->items();
+        $sql = $db->calls[0][0];
+        $this->assertContains('b.bidder_id, u.first_name, u.last_name FROM', $sql);
+        $this->assertContains('LEFT JOIN users u ON u.id = b.bidder_id', $sql);
+        $this->assertNotContains('u.email', $sql);
+    }
+
     function testItemStatusFilterComposesWithAuctionWithoutChangingHistory()
     {
         $db = new BiddingTestDatabase();
