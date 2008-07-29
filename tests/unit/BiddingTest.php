@@ -521,7 +521,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $message = '';
         $csrfToken = 'token';
         $confirmation = array('item_id' => '4', 'bid_id' => '9');
-        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
+        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'first_name' => 'A', 'last_name' => 'B', 'reserve_cents' => '200');
         $pending = $entry;
         $pending['id'] = '5';
         $pending['status'] = 'pending';
@@ -607,7 +607,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $message = '';
         $csrfToken = 'token';
         $confirmation = array('item_id' => '4', 'bid_id' => '9');
-        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'reserve_cents' => '200');
+        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active', 'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100', 'bidder_id' => '3', 'first_name' => 'A', 'last_name' => 'B', 'reserve_cents' => '200');
         $pending = $entry;
         $pending['id'] = '5';
         $pending['status'] = 'pending';
@@ -660,7 +660,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
                     $items = array(array('id' => '5', 'equipment_item_id' => '10',
                         'status' => $status, 'auction_status' => $auctionStatus,
                         'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item',
-                        'bid_id' => $bidId, 'amount_cents' => '100', 'bidder_id' => '3',
+                        'bid_id' => $bidId, 'amount_cents' => '100', 'bidder_id' => '3', 'first_name' => 'A', 'last_name' => 'B',
                         'reserve_cents' => null, 'accepted_at' => '2008-07-23 10:00:00', 'reserve_waived' => '0'));
                     ob_start();
                     require dirname(__FILE__) . '/../../views/bidding/admin.php';
@@ -704,7 +704,7 @@ class BiddingTest extends PHPUnit_Framework_TestCase
                     $items = array(array('id' => '5', 'equipment_item_id' => '10',
                         'status' => $status, 'auction_status' => $auctionStatus,
                         'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Item',
-                        'bid_id' => $bidId, 'amount_cents' => '100', 'bidder_id' => '3',
+                        'bid_id' => $bidId, 'amount_cents' => '100', 'bidder_id' => '3', 'first_name' => 'A', 'last_name' => 'B',
                         'reserve_cents' => null, 'accepted_at' => '2008-07-14 10:00:00', 'reserve_waived' => '0'));
                     ob_start();
                     require dirname(__FILE__) . '/../../views/bidding/admin.php';
