@@ -544,6 +544,45 @@ class BiddingTest extends PHPUnit_Framework_TestCase
         $this->assertContains('a@example.com', $html);
     }
 
+    function testHighestBidderNameIsEscapedAndBidlessItemHasNoBidder()
+    {
+        $selectedAuction = null;
+        $selectedStatus = '';
+        $auctions = array();
+        $message = '';
+        $csrfToken = 'token';
+        $confirmation = false;
+        $entry = array('id' => '4', 'equipment_item_id' => '10', 'status' => 'active',
+            'auction_status' => 'active', 'auction_title' => 'Auction', 'lot_number' => '1',
+            'item_title' => 'Item', 'bid_id' => '9', 'amount_cents' => '100',
+            'bidder_id' => '3', 'first_name' => '<Alice &', 'last_name' => 'O"Brien>',
+            'email' => 'bidder@example.com', 'reserve_cents' => null);
+        $bidless = $entry;
+        $bidless['id'] = '5';
+        $bidless['bid_id'] = null;
+        $bidless['amount_cents'] = null;
+        $bidless['bidder_id'] = null;
+        $bidless['first_name'] = null;
+        $bidless['last_name'] = null;
+        $items = array($entry, $bidless);
+        $historyId = '4';
+        $historySearch = '';
+        $history = array(array('id' => '9', 'first_name' => '<Alice &', 'last_name' => 'O"Brien>',
+            'bidder_id' => '3', 'email' => 'bidder@example.com', 'amount_cents' => '100',
+            'placed_at' => '2008-07-28 10:00:00'));
+        ob_start();
+        require dirname(__FILE__) . '/../../views/bidding/admin.php';
+        $html = ob_get_clean();
+        $sections = explode('<h3>Bid history for item', $html);
+        $this->assertEquals(2, count($sections));
+        $this->assertContains('R 1.00 (bidder #3: &lt;Alice &amp; O&quot;Brien&gt;)', $sections[0]);
+        $this->assertContains('No bids <a href="admin_bids.php?history=5">History</a>', $sections[0]);
+        $this->assertEquals(1, substr_count($sections[0], '(bidder #'));
+        $this->assertNotContains('<Alice', $html);
+        $this->assertNotContains('bidder@example.com', $sections[0]);
+        $this->assertContains('bidder@example.com', $sections[1]);
+    }
+
     function testDefaultViewKeepsUnfilteredActionAndHistoryLinks()
     {
         $selectedAuction = null;
