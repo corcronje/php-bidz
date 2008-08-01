@@ -37,6 +37,11 @@ an auction selection. Bidless items remain visible when they match. Invalid or
 unknown auction selections and malformed or unknown GET status values are
 rejected with HTTP 400. An empty status restores all statuses.
 
+The admin highest-bid table shows the highest bidder's first and last name
+beside the bidder ID, but not email or contact details. Equal highest bids
+use the earliest bid ID. Bidless items show "No bids". The separate detailed
+history remains available through each item's History link.
+
 History links and open, withdraw, mark-unsold, accept and reserve-waiver forms retain the
 auction, status, selected history and search where applicable. A direct item history
 still shows that item's history even when it falls outside the table filters.
