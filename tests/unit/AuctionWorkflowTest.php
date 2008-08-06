@@ -159,6 +159,32 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertContains('<form action="admin_auctions.php?search=Plant+%26+parts&amp;status=active" method="post">', $html);
     }
 
+    public function testEquipmentOptionsEscapeDetailsAndAllowMissingOptionalFields()
+    {
+        $auction = true;
+        $id = '7';
+        $searchText = '';
+        $statusFilter = '';
+        $filterQuery = '';
+        $csrfToken = 'token';
+        $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
+        $auctions = array();
+        $lots = array(array('id' => '3', 'lot_number' => '1', 'title' => 'Lot'));
+        $equipment = array(
+            array('id' => '8', 'title' => 'Loader <&', 'manufacturer' => 'Maker & <Co>',
+                'model' => 'Model "X"', 'manufacture_year' => '2007'),
+            array('id' => '9', 'title' => 'Spare part')
+        );
+        ob_start();
+        require dirname(__FILE__) . '/../../views/auction_workflow/admin.php';
+        $html = ob_get_clean();
+
+        $this->assertContains('<option value="8">Loader &lt;&amp; (#8); Manufacturer: Maker &amp; &lt;Co&gt;; Model: Model &quot;X&quot;; Year: 2007</option>', $html);
+        $this->assertContains('<option value="9">Spare part (#9)</option>', $html);
+        $this->assertNotContains('Maker & <Co>', $html);
+        $this->assertNotContains('Model "X"', $html);
+    }
+
     public function testBidderAuctionsOnlyLoadCurrentBiddersInterest()
     {
         $db = new AuctionTestDatabase();
