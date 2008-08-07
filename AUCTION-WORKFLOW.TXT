@@ -8,6 +8,8 @@ as well as bidding amounts and status. Serial numbers and reserves are private
 and are not included in public item data.
 Administrators: admin_auctions.php (requires the account initializer and admin
 role). Equipment must already exist; this workflow does not manage equipment.
+Equipment choices retain each item's title and ID and show available
+manufacturer, model and year details to distinguish similar titles.
 Manage auctions supports GET search across titles and descriptions; wildcard
 characters in the search are treated as literal text.
 The saved-status filter can be combined with search, or set to all statuses.
