@@ -127,7 +127,7 @@ class AuctionWorkflow
 
     public function equipment()
     {
-        return $this->query('SELECT id, title FROM equipment_items ORDER BY title, id', array())->fetchAll(PDO::FETCH_ASSOC);
+        return $this->query('SELECT id, title, manufacturer, model, manufacture_year FROM equipment_items ORDER BY title, id', array())->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function saveAuction($id, $title, $description, $status, $startsAt)
