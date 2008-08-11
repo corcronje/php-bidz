@@ -257,6 +257,23 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         }
     }
 
+    public function testAdminLotQuerySelectsReserveWithoutStoragePaths()
+    {
+        $db = new AuctionPublicItemTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $lots = $workflow->lots('7', true);
+        $this->assertSame('987654321', $lots[0]['items'][0]['reserve_cents']);
+
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->lots('7', true);
+        $this->assertContains('ai.minimum_increment_cents, ai.reserve_cents,', $db->queries[1]);
+        foreach ($db->queries as $sql) {
+            $this->assertNotContains('storage_path', $sql);
+        }
+        $this->assertEquals(array('7'), $db->parameters);
+    }
+
     public function testPublicItemDataDoesNotContainSerialNumber()
     {
         $db = new AuctionPublicItemTestDatabase();

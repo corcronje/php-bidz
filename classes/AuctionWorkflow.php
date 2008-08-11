@@ -106,10 +106,11 @@ class AuctionWorkflow
         return $this->query('SELECT id, title, description, status, starts_at FROM auctions WHERE id = ?', array($id))->fetch(PDO::FETCH_ASSOC);
     }
 
-    public function lots($id)
+    public function lots($id, $includeReserve = false)
     {
         $lots = $this->query('SELECT id, lot_number, title, description FROM lots WHERE auction_id = ? ORDER BY lot_number, id', array($id))->fetchAll(PDO::FETCH_ASSOC);
-        $items = $this->query('SELECT ai.id, ai.lot_id, ai.status, ai.minimum_opening_cents, ai.minimum_increment_cents, (SELECT b.amount_cents FROM bids b WHERE b.auction_item_id = ai.id ORDER BY b.amount_cents DESC, b.id ASC LIMIT 1) AS highest_cents, e.id AS equipment_id, e.title, e.description, e.manufacturer, e.model, e.manufacture_year FROM auction_items ai JOIN equipment_items e ON e.id = ai.equipment_item_id WHERE ai.auction_id = ? ORDER BY ai.id', array($id))->fetchAll(PDO::FETCH_ASSOC);
+        $reserveColumn = $includeReserve === true ? ', ai.reserve_cents' : '';
+        $items = $this->query('SELECT ai.id, ai.lot_id, ai.status, ai.minimum_opening_cents, ai.minimum_increment_cents' . $reserveColumn . ', (SELECT b.amount_cents FROM bids b WHERE b.auction_item_id = ai.id ORDER BY b.amount_cents DESC, b.id ASC LIMIT 1) AS highest_cents, e.id AS equipment_id, e.title, e.description, e.manufacturer, e.model, e.manufacture_year FROM auction_items ai JOIN equipment_items e ON e.id = ai.equipment_item_id WHERE ai.auction_id = ? ORDER BY ai.id', array($id))->fetchAll(PDO::FETCH_ASSOC);
         $images = $this->query('SELECT im.id, im.equipment_item_id, im.original_filename, im.mime_type, im.byte_size, im.width, im.height, im.display_order FROM equipment_images im JOIN auction_items ai ON ai.equipment_item_id = im.equipment_item_id WHERE ai.auction_id = ? ORDER BY im.display_order, im.id', array($id))->fetchAll(PDO::FETCH_ASSOC);
         // Group images by equipment, then items by lot, preserving the query order.
         $byItem = array();
