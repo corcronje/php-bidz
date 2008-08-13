@@ -169,7 +169,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
         $auctions = array();
-        $lots = array(array('id' => '3', 'lot_number' => '1', 'title' => 'Lot'));
+        $lots = array(array('id' => '3', 'lot_number' => '1', 'title' => 'Lot', 'items' => array()));
         $equipment = array(
             array('id' => '8', 'title' => 'Loader <&', 'manufacturer' => 'Maker & <Co>',
                 'model' => 'Model "X"', 'manufacture_year' => '2007'),
@@ -274,6 +274,44 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertEquals(array('7'), $db->parameters);
     }
 
+    public function testReserveSelectionRequiresExplicitTrue()
+    {
+        foreach (array(false, 1, 'true', null) as $flag) {
+            $db = new AuctionPublicItemTestDatabase();
+            $workflow = new AuctionWorkflow($db);
+            $lots = $workflow->lots('7', $flag);
+            $this->assertFalse(array_key_exists('reserve_cents', $lots[0]['items'][0]));
+        }
+    }
+
+    public function testAdminCurrentLotsFormatPricesAndDistinguishNullFromZeroReserve()
+    {
+        $auction = array('id' => '7');
+        $id = '7';
+        $searchText = '';
+        $statusFilter = '';
+        $filterQuery = '';
+        $csrfToken = 'token';
+        $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
+        $auctions = array();
+        $equipment = array();
+        $lots = array(array('id' => '3', 'lot_number' => '1', 'title' => 'Lot', 'items' => array(
+            array('title' => 'Loader <A>', 'status' => 'active', 'minimum_opening_cents' => '123456',
+                'minimum_increment_cents' => '25', 'reserve_cents' => '987654321'),
+            array('title' => 'No reserve', 'status' => 'active', 'minimum_opening_cents' => '0',
+                'minimum_increment_cents' => '100', 'reserve_cents' => null),
+            array('title' => 'Zero reserve', 'status' => 'sold', 'minimum_opening_cents' => '1',
+                'minimum_increment_cents' => '5', 'reserve_cents' => '0')
+        )));
+        ob_start();
+        require dirname(__FILE__) . '/../../views/auction_workflow/admin.php';
+        $html = ob_get_clean();
+
+        $this->assertContains('Loader &lt;A&gt; (active) - Opening amount: R 1,234.56; Increment: R 0.25; Reserve: R 9,876,543.21', $html);
+        $this->assertContains('No reserve (active) - Opening amount: R 0.00; Increment: R 1.00; Reserve: None', $html);
+        $this->assertContains('Zero reserve (sold) - Opening amount: R 0.01; Increment: R 0.05; Reserve: R 0.00', $html);
+    }
+
     public function testPublicItemDataDoesNotContainSerialNumber()
     {
         $db = new AuctionPublicItemTestDatabase();
@@ -296,6 +334,8 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertFalse(array_key_exists('serial_number', $item));
         $this->assertFalse(array_key_exists('reserve_cents', $item));
 
+        // Even if private data is supplied accidentally, the public view must not render it.
+        $lots[0]['items'][0]['reserve_cents'] = '987654321';
         $auction = array('id' => '7', 'title' => 'Sale', 'description' => '', 'starts_at' => '2008-03-11 10:00:00');
         $availability = 'closed';
         $bidder = false;
@@ -306,6 +346,8 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertTrue(strpos($html, 'Manufacturer: Maker &amp; Co; Model: Model &lt;One&gt;; Year: 2007') !== false);
         $this->assertTrue(strpos($html, 'private-serial') === false);
         $this->assertTrue(strpos($html, '987654321') === false);
+        $this->assertNotContains('9,876,543.21', $html);
+        $this->assertNotContains('Reserve:', $html);
     }
 }
 
