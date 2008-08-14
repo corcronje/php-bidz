@@ -23,6 +23,9 @@ Lot numbers are text and unique within an auction. Equipment can be attached
 only once per auction. Reserve is optional; reserve and minimum opening are
 entered separately as non-negative rand amounts (e.g. 1250.00), and stored as
 integer cents. A positive bid increment is also required. Reserves are not public.
+Current lots shows each attached item's opening amount, increment and reserve
+to administrators; an unset reserve is shown as None. The shared lot query
+excludes reserves by default and includes them only on the admin path.
 
 All database timestamps are UTC. Start inputs and displays use PHP's configured
 default timezone. The site administrator must set date.timezone in php.ini to
