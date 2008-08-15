@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $errors[] = $exception->getMessage();
     }
 }
-$lots = $auction ? $workflow->lots($id) : array();
+$lots = $auction ? $workflow->lots($id, true) : array();
 $equipment = $auction ? $workflow->equipment() : array();
 $auctions = $workflow->auctions($searchText, true, $statusFilter);
 $csrfToken = Csrf::getToken();

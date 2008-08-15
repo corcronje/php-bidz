@@ -45,5 +45,5 @@
 <p><label for="increment_zar">Required bid increment in rand (e.g. 1.00)</label> <input type="text" id="increment_zar" name="increment_zar" value="<?php echo auction_h(auction_input($_POST, 'increment_zar')); ?>" /></p>
 <p><input type="submit" value="Attach equipment" /></p></form><?php } ?>
 <h3>Current lots</h3>
-<?php foreach ($lots as $lot) { ?><p>Lot <?php echo auction_h($lot['lot_number']); ?>: <?php echo auction_h($lot['title']); ?></p><ul><?php foreach ($lot['items'] as $item) { ?><li><?php echo auction_h($item['title']); ?> (<?php echo auction_h($item['status']); ?>)</li><?php } ?></ul><?php } ?>
+<?php foreach ($lots as $lot) { ?><p>Lot <?php echo auction_h($lot['lot_number']); ?>: <?php echo auction_h($lot['title']); ?></p><ul><?php foreach ($lot['items'] as $item) { ?><li><?php echo auction_h($item['title']); ?> (<?php echo auction_h($item['status']); ?>) - Opening amount: <?php echo auction_h(BidzMoney::formatZar($item['minimum_opening_cents'])); ?>; Increment: <?php echo auction_h(BidzMoney::formatZar($item['minimum_increment_cents'])); ?>; Reserve: <?php echo $item['reserve_cents'] === null ? 'None' : auction_h(BidzMoney::formatZar($item['reserve_cents'])); ?></li><?php } ?></ul><?php } ?>
 <?php } ?>
