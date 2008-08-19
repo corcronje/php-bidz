@@ -304,7 +304,7 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $search = '';
         $items = array(array('id' => '3', 'title' => 'Loader', 'description' => 'Equipment',
             'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007',
-            'serial_number' => 'private-admin-serial'));
+            'serial_number' => 'private-admin-serial', 'image_count' => 0));
         ob_start();
         require dirname(__FILE__) . '/../views/admin/items.php';
         $html = ob_get_clean();
