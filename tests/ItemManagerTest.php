@@ -310,6 +310,29 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $html = ob_get_clean();
         $this->assertTrue(strpos($html, 'private-admin-serial') === false);
     }
+    function testAdminEquipmentListShowsImageCountsWithoutImageDetails()
+    {
+        $pageTitle = 'Equipment items';
+        $search = 'Loader';
+        $items = array(
+            array('id' => 2, 'title' => 'Full loader', 'description' => 'Full',
+                'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007',
+                'image_count' => '5', 'storage_path' => 'private-image.jpg', 'image_url' => 'private-image-url'),
+            array('id' => 1, 'title' => 'Empty loader', 'description' => 'Empty',
+                'manufacturer' => 'Maker', 'model' => 'M2', 'manufacture_year' => '',
+                'image_count' => '0')
+        );
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin/items.php';
+        $html = ob_get_clean();
+        $this->assertContains('<th>Images</th>', $html);
+        $this->assertContains('<td>2007</td><td>5 / 5</td><td><a href="item-edit.php?id=2">Edit</a></td>', $html);
+        $this->assertContains('<td></td><td>0 / 5</td><td><a href="item-edit.php?id=1">Edit</a></td>', $html);
+        $this->assertTrue(strpos($html, 'private-image.jpg') === false);
+        $this->assertTrue(strpos($html, 'private-image-url') === false);
+        $this->assertTrue(strpos($html, 'image.php') === false);
+        $this->assertTrue(strpos($html, '<img') === false);
+    }
     function testAdminSearchViewExplainsSerialNumberSearch()
     {
         $pageTitle = 'Equipment items';
