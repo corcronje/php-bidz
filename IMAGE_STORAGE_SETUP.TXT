@@ -25,8 +25,11 @@ to identify a JPEG; it does not fully decode the image. No uploaded image is
 sent by email.
 
 The administrator equipment list shows each item's ID, manufacturer, model and
-manufacture year; serial numbers are not shown in the list. Administrators can
-search the list by title, description, manufacturer, model, serial number or
-manufacture year. Serial numbers are used only by this administrator search and
-are not selected by public auction item queries or displayed in public listings.
+manufacture year, plus its attached JPEG count as n / 5 so missing photos are
+easy to spot. The count uses stored image metadata; the list does not expose
+image paths or image URLs. Serial numbers are not shown in the list.
+Administrators can search the list by title, description, manufacturer, model,
+serial number or manufacture year. Serial numbers are used only by this
+administrator search and are not selected by public auction item queries or
+displayed in public listings.
 Percent, underscore and equals characters are treated literally in searches.
