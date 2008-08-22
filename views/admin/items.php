@@ -8,8 +8,8 @@
 <?php if ($search !== '') { ?><a href="items.php">Clear search</a><?php } ?>
 </form>
 <?php if (!$items) { ?><p><?php echo $search !== '' ? 'No items match your search.' : 'No items found.'; ?></p><?php } else { ?>
-<table summary="Equipment items"><thead><tr><th>ID</th><th>Title</th><th>Description</th><th>Manufacturer</th><th>Model</th><th>Manufacture year</th><th>Action</th></tr></thead><tbody>
+<table summary="Equipment items"><thead><tr><th>ID</th><th>Title</th><th>Description</th><th>Manufacturer</th><th>Model</th><th>Manufacture year</th><th>Images</th><th>Action</th></tr></thead><tbody>
 <?php foreach ($items as $item) { ?>
-<tr><td><?php echo itemEscape($item['id']); ?></td><td><?php echo itemEscape($item['title']); ?></td><td><?php echo nl2br(itemEscape($item['description'])); ?></td><td><?php echo itemEscape($item['manufacturer']); ?></td><td><?php echo itemEscape($item['model']); ?></td><td><?php echo itemEscape($item['manufacture_year']); ?></td><td><a href="item-edit.php?id=<?php echo (int) $item['id']; ?>">Edit</a></td></tr>
+<tr><td><?php echo itemEscape($item['id']); ?></td><td><?php echo itemEscape($item['title']); ?></td><td><?php echo nl2br(itemEscape($item['description'])); ?></td><td><?php echo itemEscape($item['manufacturer']); ?></td><td><?php echo itemEscape($item['model']); ?></td><td><?php echo itemEscape($item['manufacture_year']); ?></td><td><?php echo (int) $item['image_count']; ?> / 5</td><td><a href="item-edit.php?id=<?php echo (int) $item['id']; ?>">Edit</a></td></tr>
 <?php } ?></tbody></table><?php } ?>
 <?php require dirname(__FILE__) . '/footer.php'; ?>

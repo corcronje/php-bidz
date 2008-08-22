@@ -38,7 +38,7 @@ class ItemManagerListStatement
 {
     var $parameters;
     function execute($parameters) { $this->parameters = $parameters; }
-    function fetchAll($mode) { return array(array('id' => 3, 'title' => 'Loader', 'description' => 'Equipment', 'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007')); }
+    function fetchAll($mode) { return array(array('id' => 3, 'title' => 'Loader', 'description' => 'Equipment', 'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007', 'image_count' => 0)); }
 }
 class ItemManagerListDatabase
 {
@@ -249,11 +249,11 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
     {
         $db = new ItemManagerListDatabase();
         $manager = new ItemManager($db);
-        $this->assertEquals(array(array('id' => 3, 'title' => 'Loader', 'description' => 'Equipment', 'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007')), $manager->all());
-        $this->assertEquals('SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items ORDER BY id DESC', $db->query);
+        $this->assertEquals(array(array('id' => 3, 'title' => 'Loader', 'description' => 'Equipment', 'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007', 'image_count' => 0)), $manager->all());
+        $this->assertEquals('SELECT id, title, description, manufacturer, model, manufacture_year, (SELECT COUNT(*) FROM equipment_images im WHERE im.equipment_item_id = e.id) AS image_count FROM equipment_items e ORDER BY id DESC', $db->query);
         $this->assertEquals(array(), $db->statement->parameters);
         $manager->all('');
-        $this->assertEquals('SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items ORDER BY id DESC', $db->query);
+        $this->assertEquals('SELECT id, title, description, manufacturer, model, manufacture_year, (SELECT COUNT(*) FROM equipment_images im WHERE im.equipment_item_id = e.id) AS image_count FROM equipment_items e ORDER BY id DESC', $db->query);
         $this->assertEquals(array(), $db->statement->parameters);
     }
     function testSearchUsesPreparedLiteralPatternsForEquipmentFields()
@@ -261,12 +261,42 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $db = new ItemManagerListDatabase();
         $manager = new ItemManager($db);
         $manager->all("O'Reilly=%_");
-        $this->assertEquals("SELECT id, title, description, manufacturer, model, manufacture_year FROM equipment_items WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=' OR manufacturer LIKE ? ESCAPE '=' OR model LIKE ? ESCAPE '=' OR serial_number LIKE ? ESCAPE '=' OR manufacture_year LIKE ? ESCAPE '=') ORDER BY id DESC", $db->query);
+        $this->assertEquals("SELECT id, title, description, manufacturer, model, manufacture_year, (SELECT COUNT(*) FROM equipment_images im WHERE im.equipment_item_id = e.id) AS image_count FROM equipment_items e WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=' OR manufacturer LIKE ? ESCAPE '=' OR model LIKE ? ESCAPE '=' OR serial_number LIKE ? ESCAPE '=' OR manufacture_year LIKE ? ESCAPE '=') ORDER BY id DESC", $db->query);
         $this->assertEquals(array("%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%", "%O'Reilly===%=_%"), $db->statement->parameters);
         $manager->all('0');
         $this->assertEquals(array('%0%', '%0%', '%0%', '%0%', '%0%', '%0%'), $db->statement->parameters);
         $manager->all('2007');
         $this->assertEquals(array('%2007%', '%2007%', '%2007%', '%2007%', '%2007%', '%2007%'), $db->statement->parameters);
+    }
+    function testListCountsImagesPerItemWithAndWithoutSearch()
+    {
+        if (!in_array('sqlite', PDO::getAvailableDrivers())) {
+            $this->markTestSkipped('PDO SQLite is unavailable.');
+            return;
+        }
+        $db = new PDO('sqlite::memory:');
+        $db->exec('CREATE TABLE equipment_items (id INTEGER, title TEXT, description TEXT, manufacturer TEXT, model TEXT, serial_number TEXT, manufacture_year TEXT)');
+        $db->exec('CREATE TABLE equipment_images (equipment_item_id INTEGER, storage_path TEXT)');
+        $db->exec("INSERT INTO equipment_items VALUES (1, 'Empty', '', '', '', 'private-one', '')");
+        $db->exec("INSERT INTO equipment_items VALUES (2, 'Full', '', '', '', 'private-two', '')");
+        for ($i = 0; $i < 5; $i++) {
+            $db->exec("INSERT INTO equipment_images VALUES (2, 'private-image.jpg')");
+        }
+        $manager = new ItemManager($db);
+        $items = $manager->all();
+        $this->assertEquals(2, count($items));
+        $this->assertEquals(2, $items[0]['id']);
+        $this->assertEquals(5, $items[0]['image_count']);
+        $this->assertEquals(1, $items[1]['id']);
+        $this->assertEquals(0, $items[1]['image_count']);
+        $this->assertFalse(isset($items[0]['storage_path']));
+        $this->assertFalse(isset($items[0]['serial_number']));
+        $items = $manager->all('Empty');
+        $this->assertEquals(1, count($items));
+        $this->assertEquals(0, $items[0]['image_count']);
+        $items = $manager->all('Full');
+        $this->assertEquals(1, count($items));
+        $this->assertEquals(5, $items[0]['image_count']);
     }
     function testAdminEquipmentListDoesNotRenderSerialNumber()
     {
@@ -274,11 +304,34 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $search = '';
         $items = array(array('id' => '3', 'title' => 'Loader', 'description' => 'Equipment',
             'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007',
-            'serial_number' => 'private-admin-serial'));
+            'serial_number' => 'private-admin-serial', 'image_count' => 0));
         ob_start();
         require dirname(__FILE__) . '/../views/admin/items.php';
         $html = ob_get_clean();
         $this->assertTrue(strpos($html, 'private-admin-serial') === false);
+    }
+    function testAdminEquipmentListShowsImageCountsWithoutImageDetails()
+    {
+        $pageTitle = 'Equipment items';
+        $search = 'Loader';
+        $items = array(
+            array('id' => 2, 'title' => 'Full loader', 'description' => 'Full',
+                'manufacturer' => 'Maker', 'model' => 'M1', 'manufacture_year' => '2007',
+                'image_count' => '5', 'storage_path' => 'private-image.jpg', 'image_url' => 'private-image-url'),
+            array('id' => 1, 'title' => 'Empty loader', 'description' => 'Empty',
+                'manufacturer' => 'Maker', 'model' => 'M2', 'manufacture_year' => '',
+                'image_count' => '0')
+        );
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin/items.php';
+        $html = ob_get_clean();
+        $this->assertContains('<th>Images</th>', $html);
+        $this->assertContains('<td>2007</td><td>5 / 5</td><td><a href="item-edit.php?id=2">Edit</a></td>', $html);
+        $this->assertContains('<td></td><td>0 / 5</td><td><a href="item-edit.php?id=1">Edit</a></td>', $html);
+        $this->assertTrue(strpos($html, 'private-image.jpg') === false);
+        $this->assertTrue(strpos($html, 'private-image-url') === false);
+        $this->assertTrue(strpos($html, 'image.php') === false);
+        $this->assertTrue(strpos($html, '<img') === false);
     }
     function testAdminSearchViewExplainsSerialNumberSearch()
     {
