@@ -202,16 +202,31 @@ class ItemManager
         $q->execute(array($id)); return $q->fetch(PDO::FETCH_ASSOC);
     }
 
-    function all($search = '')
+    static function withoutImagesFilter($input)
+    {
+        if (!array_key_exists('without_images', $input)) return false;
+        $value = $input['without_images'];
+        if (!is_string($value) || !in_array($value, array('', '0', '1'), true)) {
+            throw new InvalidArgumentException('Invalid image filter.');
+        }
+        return $value === '1';
+    }
+
+    function all($search = '', $withoutImages = false)
     {
         $sql = 'SELECT id, title, description, manufacturer, model, manufacture_year, (SELECT COUNT(*) FROM equipment_images im WHERE im.equipment_item_id = e.id) AS image_count FROM equipment_items e';
         $parameters = array();
+        $conditions = array();
         if ($search !== '') {
             // Escape the escape character and LIKE wildcards so the search stays literal.
             $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
-            $sql .= " WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=' OR manufacturer LIKE ? ESCAPE '=' OR model LIKE ? ESCAPE '=' OR serial_number LIKE ? ESCAPE '=' OR manufacture_year LIKE ? ESCAPE '=')";
+            $conditions[] = "(title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=' OR manufacturer LIKE ? ESCAPE '=' OR model LIKE ? ESCAPE '=' OR serial_number LIKE ? ESCAPE '=' OR manufacture_year LIKE ? ESCAPE '=')";
             $parameters = array($pattern, $pattern, $pattern, $pattern, $pattern, $pattern);
         }
+        if ($withoutImages) {
+            $conditions[] = 'NOT EXISTS (SELECT 1 FROM equipment_images im WHERE im.equipment_item_id = e.id)';
+        }
+        if ($conditions) $sql .= ' WHERE ' . implode(' AND ', $conditions);
         $q = $this->db->prepare($sql . ' ORDER BY id DESC');
         $q->execute($parameters);
         return $q->fetchAll(PDO::FETCH_ASSOC);

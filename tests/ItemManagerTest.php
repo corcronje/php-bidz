@@ -256,6 +256,22 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $this->assertEquals('SELECT id, title, description, manufacturer, model, manufacture_year, (SELECT COUNT(*) FROM equipment_images im WHERE im.equipment_item_id = e.id) AS image_count FROM equipment_items e ORDER BY id DESC', $db->query);
         $this->assertEquals(array(), $db->statement->parameters);
     }
+    function testWithoutImagesFilterAcceptsAbsentAndExactValues()
+    {
+        $this->assertFalse(ItemManager::withoutImagesFilter(array()));
+        foreach (array('', '0') as $value) {
+            $this->assertFalse(ItemManager::withoutImagesFilter(array('without_images' => $value)));
+        }
+        $this->assertTrue(ItemManager::withoutImagesFilter(array('without_images' => '1')));
+    }
+    function testWithoutImagesUsesCorrelatedNotExists()
+    {
+        $db = new ItemManagerListDatabase();
+        $manager = new ItemManager($db);
+        $manager->all('', true);
+        $this->assertEquals('SELECT id, title, description, manufacturer, model, manufacture_year, (SELECT COUNT(*) FROM equipment_images im WHERE im.equipment_item_id = e.id) AS image_count FROM equipment_items e WHERE NOT EXISTS (SELECT 1 FROM equipment_images im WHERE im.equipment_item_id = e.id) ORDER BY id DESC', $db->query);
+        $this->assertEquals(array(), $db->statement->parameters);
+    }
     function testSearchUsesPreparedLiteralPatternsForEquipmentFields()
     {
         $db = new ItemManagerListDatabase();
