@@ -272,6 +272,76 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $this->assertEquals('SELECT id, title, description, manufacturer, model, manufacture_year, (SELECT COUNT(*) FROM equipment_images im WHERE im.equipment_item_id = e.id) AS image_count FROM equipment_items e WHERE NOT EXISTS (SELECT 1 FROM equipment_images im WHERE im.equipment_item_id = e.id) ORDER BY id DESC', $db->query);
         $this->assertEquals(array(), $db->statement->parameters);
     }
+    function testWithoutImagesRejectsMalformedAndNonStringInput()
+    {
+        $values = array(array(), array('1'), new stdClass(), null, true, false,
+            0, 1, 1.0, 'true', 'on', '2', '01', '-1', ' 1', '1 ', "1\n",
+            '1 OR 1=1');
+        foreach ($values as $value) {
+            try {
+                ItemManager::withoutImagesFilter(array('without_images' => $value));
+                $this->fail('Invalid image filters must be rejected.');
+            } catch (InvalidArgumentException $e) {
+                $this->assertEquals('Invalid image filter.', $e->getMessage());
+            }
+        }
+    }
+    function testCombinedFiltersKeepLiteralSearchParameters()
+    {
+        $db = new ItemManagerListDatabase();
+        $manager = new ItemManager($db);
+        $search = "O'Reilly=%_";
+        $manager->all($search);
+        $searchQuery = $db->query;
+        $parameters = $db->statement->parameters;
+        $manager->all($search, true);
+        $this->assertEquals(str_replace(' ORDER BY id DESC',
+            ' AND NOT EXISTS (SELECT 1 FROM equipment_images im WHERE im.equipment_item_id = e.id) ORDER BY id DESC',
+            $searchQuery), $db->query);
+        $this->assertEquals($parameters, $db->statement->parameters);
+        $this->assertTrue(strpos($db->query, $search) === false);
+        $manager->all($search, false);
+        $this->assertEquals($searchQuery, $db->query);
+        $this->assertEquals($parameters, $db->statement->parameters);
+    }
+    function testCombinedFiltersReturnOnlyMatchingItemsWithZeroImages()
+    {
+        if (!in_array('sqlite', PDO::getAvailableDrivers())) {
+            $this->markTestSkipped('PDO SQLite is unavailable.');
+            return;
+        }
+        $db = new PDO('sqlite::memory:');
+        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $db->exec('CREATE TABLE equipment_items (id INTEGER, title TEXT, description TEXT, manufacturer TEXT, model TEXT, serial_number TEXT, manufacture_year TEXT)');
+        $db->exec('CREATE TABLE equipment_images (equipment_item_id INTEGER, storage_path TEXT)');
+        $db->exec("INSERT INTO equipment_items VALUES (1, 'Loader', '', '', '', '', '')");
+        $db->exec("INSERT INTO equipment_items VALUES (2, 'Loader', '', '', '', '', '')");
+        $db->exec("INSERT INTO equipment_items VALUES (3, 'Loader', '', '', '', '', '')");
+        $db->exec("INSERT INTO equipment_items VALUES (4, 'Crane', '', '', '', '', '')");
+        $db->exec("INSERT INTO equipment_items VALUES (5, 'Tractor', '', '', '', 'Loader', '')");
+        $db->exec("INSERT INTO equipment_images VALUES (2, 'private-one.jpg')");
+        for ($i = 0; $i < 5; $i++) {
+            $db->exec("INSERT INTO equipment_images VALUES (3, 'private-full.jpg')");
+        }
+        $manager = new ItemManager($db);
+        $items = $manager->all('', true);
+        $this->assertEquals(3, count($items));
+        $this->assertEquals(5, $items[0]['id']);
+        $this->assertEquals(4, $items[1]['id']);
+        $this->assertEquals(1, $items[2]['id']);
+        $items = $manager->all('Loader', true);
+        $this->assertEquals(2, count($items));
+        $this->assertEquals(5, $items[0]['id']);
+        $this->assertEquals(1, $items[1]['id']);
+        foreach ($items as $item) {
+            $this->assertEquals(0, $item['image_count']);
+            $this->assertFalse(isset($item['storage_path']));
+            $this->assertFalse(isset($item['serial_number']));
+        }
+        $this->assertEquals(array(), $manager->all('Unknown', true));
+        $this->assertEquals(4, count($manager->all('Loader')));
+        $this->assertEquals(5, count($manager->all()));
+    }
     function testSearchUsesPreparedLiteralPatternsForEquipmentFields()
     {
         $db = new ItemManagerListDatabase();
@@ -362,5 +432,22 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $html = ob_get_clean();
         $this->assertContains('Search title, description, manufacturer, model, serial number or manufacture year', $html);
         $this->assertContains('Serial numbers are searchable by administrators only and are not shown in this list or public auctions.', $html);
+    }
+    function testAdminImageFilterPreservesSearchAndCheckedState()
+    {
+        $pageTitle = 'Equipment items';
+        $search = 'Loader & "spares"';
+        $items = array();
+        foreach (array(false, true) as $withoutImages) {
+            ob_start();
+            require dirname(__FILE__) . '/../views/admin/items.php';
+            $html = ob_get_clean();
+            $this->assertContains('<form action="items.php" method="get">', $html);
+            $this->assertContains('name="search" value="Loader &amp; &quot;spares&quot;"', $html);
+            $checkbox = 'id="without_images" name="without_images" value="1"';
+            $this->assertContains($checkbox . ($withoutImages ? ' checked="checked"' : '') . ' />', $html);
+            $this->assertContains('<a href="items.php' . ($withoutImages ? '?without_images=1' : '') . '">Clear search</a>', $html);
+            $this->assertContains($withoutImages ? 'No items match your filters.' : 'No items match your search.', $html);
+        }
     }
 }
