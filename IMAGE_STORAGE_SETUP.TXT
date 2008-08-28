@@ -33,3 +33,17 @@ serial number or manufacture year. Serial numbers are used only by this
 administrator search and are not selected by public auction item queries or
 displayed in public listings.
 Percent, underscore and equals characters are treated literally in searches.
+
+Administrators can select "Only items without images" and submit Search to
+show only equipment with zero attached image metadata records. This filter
+combines with the existing text search; the search text and checkbox selection
+remain in the form. Clear search removes the text search but keeps the image
+filter selected. Uncheck the box and submit Search to include items with images
+again. With no filter selected, the listing and newest-first order are unchanged.
+
+The administrator listing accepts without_images=1 to enable the filter;
+an absent parameter, an empty value or 0 leaves it disabled. Other values,
+including array parameters, receive HTTP 400 Bad Request. The filter uses
+metadata only: an attached record counts even if its file is unavailable.
+It does not check private storage, expose image paths or URLs, or change public
+auction queries or image delivery rules.
