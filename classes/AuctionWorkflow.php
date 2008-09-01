@@ -66,11 +66,16 @@ class AuctionWorkflow
         return $statement;
     }
 
-    public function auctions($search, $includeClosed = true, $status = '')
+    public function auctions($search, $includeClosed = true, $status = '', $includeInterestCounts = false)
     {
         // Escape LIKE metacharacters so search text is treated literally.
         $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
-        $sql = "SELECT id, title, description, status, starts_at FROM auctions WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=')";
+        $sql = 'SELECT id, title, description, status, starts_at';
+        if ($includeInterestCounts === true) {
+            $sql .= ', (SELECT COUNT(*) FROM auction_interests i WHERE i.auction_id = auctions.id) AS interest_count';
+            $sql .= ', (SELECT COUNT(*) FROM auction_interests i WHERE i.auction_id = auctions.id AND i.reminder_requested = 1) AS reminder_count';
+        }
+        $sql .= " FROM auctions WHERE (title LIKE ? ESCAPE '=' OR description LIKE ? ESCAPE '=')";
         $parameters = array($pattern, $pattern);
         if (!$includeClosed) {
             $sql .= " AND status <> 'closed'";
