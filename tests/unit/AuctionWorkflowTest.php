@@ -15,8 +15,8 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
         $auctions = array(
-            array('id' => '7', 'title' => '<Plant>', 'status' => 'scheduled', 'starts_at' => '2000-01-01 23:30:15'),
-            array('id' => '8', 'title' => 'Future plant', 'status' => 'active', 'starts_at' => '2099-01-01 08:00:00')
+            array('id' => '7', 'title' => '<Plant>', 'status' => 'scheduled', 'starts_at' => '2000-01-01 23:30:15', 'interest_count' => '2', 'reminder_count' => '1', 'email' => 'private@example.com'),
+            array('id' => '8', 'title' => 'Future plant', 'status' => 'active', 'starts_at' => '2099-01-01 08:00:00', 'interest_count' => '0', 'reminder_count' => '0')
         );
         $timezone = date_default_timezone_get();
         date_default_timezone_set('Africa/Johannesburg');
@@ -25,11 +25,12 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $html = ob_get_clean();
         date_default_timezone_set($timezone);
 
-        $this->assertContains('<a href="admin_auctions.php?id=7&amp;search=%3CPlant%3E&amp;status=">&lt;Plant&gt;</a> - Saved status: scheduled; Start: 2000-01-02 01:30:15 Africa/Johannesburg', $html);
-        $this->assertContains('<a href="admin_auctions.php?id=8&amp;search=%3CPlant%3E&amp;status=">Future plant</a> - Saved status: active; Start: 2099-01-01 10:00:00 Africa/Johannesburg', $html);
+        $this->assertContains('<a href="admin_auctions.php?id=7&amp;search=%3CPlant%3E&amp;status=">&lt;Plant&gt;</a> - Saved status: scheduled; Start: 2000-01-02 01:30:15 Africa/Johannesburg; Registered interests: 2; Reminder requests: 1', $html);
+        $this->assertContains('<a href="admin_auctions.php?id=8&amp;search=%3CPlant%3E&amp;status=">Future plant</a> - Saved status: active; Start: 2099-01-01 10:00:00 Africa/Johannesburg; Registered interests: 0; Reminder requests: 0', $html);
         $this->assertContains('<form action="admin_auctions.php" method="get">', $html);
         $this->assertContains('name="search" id="search" value="&lt;Plant&gt;"', $html);
         $this->assertNotContains('<Plant>', $html);
+        $this->assertNotContains('private@example.com', $html);
     }
 
     public function testAvailabilityUsesStartAndClosedStatus()
@@ -114,6 +115,85 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertNotContains("plant%_'", $db->sql);
     }
 
+    public function testInterestCountsComposeWithSearchAndStatusFilters()
+    {
+        if (!in_array('sqlite', PDO::getAvailableDrivers())) {
+            $this->markTestSkipped('PDO SQLite is required for this auction list test.');
+        }
+        $db = new PDO('sqlite::memory:');
+        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $db->exec('CREATE TABLE auctions (id INTEGER, title TEXT, description TEXT, status TEXT, starts_at TEXT)');
+        $db->exec('CREATE TABLE auction_interests (auction_id INTEGER, bidder_id INTEGER, reminder_requested INTEGER, reminder_sent_at TEXT)');
+        $db->exec("INSERT INTO auctions VALUES (1, 'Plant %_', '', 'scheduled', '2008-10-01 10:00:00')");
+        $db->exec("INSERT INTO auctions VALUES (2, 'No interests', 'Plant %_', 'scheduled', '2008-10-02 10:00:00')");
+        $db->exec("INSERT INTO auctions VALUES (3, 'Plant %_', '', 'closed', '2008-10-03 10:00:00')");
+        $db->exec("INSERT INTO auctions VALUES (4, 'Plant extra', '', 'scheduled', '2008-10-04 10:00:00')");
+        $db->exec("INSERT INTO auction_interests VALUES (1, 10, 1, '2008-09-01 10:00:00')");
+        $db->exec('INSERT INTO auction_interests VALUES (1, 11, 0, NULL)');
+        $db->exec('INSERT INTO auction_interests VALUES (3, 10, 1, NULL)');
+        $workflow = new AuctionWorkflow($db);
+
+        $rows = $workflow->auctions('Plant %_', true, 'scheduled', true);
+        $this->assertEquals(2, count($rows));
+        $this->assertEquals(2, $rows[0]['id']);
+        $this->assertEquals(0, $rows[0]['interest_count']);
+        $this->assertEquals(0, $rows[0]['reminder_count']);
+        $this->assertEquals(1, $rows[1]['id']);
+        $this->assertEquals(2, $rows[1]['interest_count']);
+        $this->assertEquals(1, $rows[1]['reminder_count']);
+
+        $closed = $workflow->auctions('Plant %_', true, 'closed', true);
+        $this->assertEquals(1, count($closed));
+        $this->assertEquals(3, $closed[0]['id']);
+        $this->assertEquals(1, $closed[0]['interest_count']);
+        $this->assertEquals(1, $closed[0]['reminder_count']);
+        $this->assertEquals(array(), $workflow->auctions('Plant %_', false, 'closed', true));
+
+        $db->exec('UPDATE auction_interests SET reminder_requested = 0 WHERE auction_id = 1 AND bidder_id = 10');
+        $rows = $workflow->auctions('Plant %_', true, 'scheduled', true);
+        $this->assertEquals(2, $rows[1]['interest_count']);
+        $this->assertEquals(0, $rows[1]['reminder_count']);
+
+        $public = $workflow->auctions('Plant %_');
+        $this->assertEquals(3, count($public));
+        $this->assertFalse(array_key_exists('interest_count', $public[0]));
+        $this->assertFalse(array_key_exists('reminder_count', $public[0]));
+        $bidder = $workflow->bidderAuctions(10);
+        $this->assertFalse(array_key_exists('interest_count', $bidder[0]));
+        $this->assertFalse(array_key_exists('reminder_count', $bidder[0]));
+    }
+
+    public function testInterestCountsRequireExplicitAdminSelection()
+    {
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->auctions("plant%_'", false, 'active', true);
+        $this->assertEquals(array("%plant=%=_'%", "%plant=%=_'%", 'active'), $db->parameters);
+        $this->assertContains('(SELECT COUNT(*) FROM auction_interests i WHERE i.auction_id = auctions.id) AS interest_count', $db->sql);
+        $this->assertContains('(SELECT COUNT(*) FROM auction_interests i WHERE i.auction_id = auctions.id AND i.reminder_requested = 1) AS reminder_count', $db->sql);
+        $this->assertContains("AND status <> 'closed' AND status = ? ORDER BY starts_at DESC, id DESC", $db->sql);
+        foreach (array(false, 1, 'true', null) as $flag) {
+            $workflow->auctions('', true, '', $flag);
+            $this->assertNotContains('auction_interests', $db->sql);
+        }
+    }
+
+    public function testPublicListDoesNotRenderInterestCounts()
+    {
+        $searchText = '';
+        $nowUtc = '2008-09-01 10:00:00';
+        $auctions = array(array('id' => '7', 'title' => 'Plant', 'description' => '', 'status' => 'scheduled',
+            'starts_at' => '2008-10-01 10:00:00', 'interest_count' => '4321', 'reminder_count' => '1234'));
+        ob_start();
+        require dirname(__FILE__) . '/../../views/auction_workflow/list.php';
+        $html = ob_get_clean();
+        $this->assertContains('>Plant</a>', $html);
+        $this->assertNotContains('4321', $html);
+        $this->assertNotContains('1234', $html);
+        $this->assertNotContains('Reminder requests', $html);
+        $this->assertNotContains('Registered interests', $html);
+    }
+
     public function testEquipmentQueryIncludesOptionalIdentificationDetails()
     {
         $db = new AuctionTestDatabase();
@@ -148,7 +228,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter));
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
-        $auctions = array(array('id' => '7', 'title' => 'Plant', 'status' => 'active', 'starts_at' => '2008-06-11 08:00:00'));
+        $auctions = array(array('id' => '7', 'title' => 'Plant', 'status' => 'active', 'starts_at' => '2008-06-11 08:00:00', 'interest_count' => '0', 'reminder_count' => '0'));
         ob_start();
         require dirname(__FILE__) . '/../../views/auction_workflow/admin.php';
         $html = ob_get_clean();
