@@ -18,7 +18,11 @@ status calculated from the start time. Search and filter selections are kept
 when opening or saving auctions, lots and attached equipment. Invalid status
 filter values, including array input, receive a 400 response.
 Each administrator list entry shows its saved status and scheduled start in
-the configured site timezone alongside its linked title.
+the configured site timezone alongside its linked title, with counts of
+registered interests and current reminder requests. These counts include
+existing interest records, including those for blocked bidders and reminders
+already sent; the mail worker checks delivery eligibility separately. Counts
+and bidder details are not shown on public or bidder auction lists.
 Lot numbers are text and unique within an auction. Equipment can be attached
 only once per auction. Reserve is optional; reserve and minimum opening are
 entered separately as non-negative rand amounts (e.g. 1250.00), and stored as
@@ -43,8 +47,8 @@ reopen it by changing the status. See BIDDING_SETUP.TXT for item bidding and
 explicit sale acceptance.
 
 Signed-in, unblocked bidders can register or update interest only before the
-start of a non-closed auction. Reminder preferences are stored only; no email is
-sent. Each bidder has one interest record per auction; registering again updates
-the reminder preference. Images reference image.php?id=<image metadata ID>; the
+start of a non-closed auction. Registering stores the reminder preference but
+does not itself send email. Each bidder has one interest record per auction;
+registering again updates the reminder preference. Images reference image.php?id=<image metadata ID>; the
 included handler serves only JPEGs associated with non-closed auctions without
 exposing storage paths.
