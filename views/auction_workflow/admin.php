@@ -14,7 +14,7 @@
 <?php if (!count($auctions)) { ?>
 <p><?php echo $searchText !== '' || $statusFilter !== '' ? 'No auctions match your filters.' : 'No auctions found.'; ?></p>
 <?php } else { ?>
-<ul><?php foreach ($auctions as $entry) { ?><li><a href="admin_auctions.php?id=<?php echo (int)$entry['id']; ?>&amp;<?php echo auction_h($filterQuery); ?>"><?php echo auction_h($entry['title']); ?></a> - Saved status: <?php echo auction_h($entry['status']); ?>; Start: <?php echo auction_h(auction_display_start($entry['starts_at'])); ?></li><?php } ?></ul>
+<ul><?php foreach ($auctions as $entry) { ?><li><a href="admin_auctions.php?id=<?php echo (int)$entry['id']; ?>&amp;<?php echo auction_h($filterQuery); ?>"><?php echo auction_h($entry['title']); ?></a> - Saved status: <?php echo auction_h($entry['status']); ?>; Start: <?php echo auction_h(auction_display_start($entry['starts_at'])); ?>; Registered interests: <?php echo (int)$entry['interest_count']; ?>; Reminder requests: <?php echo (int)$entry['reminder_count']; ?></li><?php } ?></ul>
 <?php } ?>
 <h3><?php echo $auction ? 'Edit auction' : 'Create auction'; ?></h3>
 <form action="admin_auctions.php?<?php echo auction_h($filterQuery); ?>" method="post">

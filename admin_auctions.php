@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 }
 $lots = $auction ? $workflow->lots($id, true) : array();
 $equipment = $auction ? $workflow->equipment() : array();
-$auctions = $workflow->auctions($searchText, true, $statusFilter);
+$auctions = $workflow->auctions($searchText, true, $statusFilter, true);
 $csrfToken = Csrf::getToken();
 } catch (PDOException $exception) {
     account_log_exception('auction management', $exception);
