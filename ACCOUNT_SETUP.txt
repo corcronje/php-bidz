@@ -102,6 +102,9 @@ Escape displayed values with account_escape($value). For every state-changing
 form, include Csrf::getToken() in a hidden field and verify it using
 Csrf::validate($token) before processing; require POST. Sign-in regenerates
 the session ID and replaces its CSRF token.
+The account page uses the shared XHTML layout; its navigation shows Account
+for signed-in users while retaining the public Auctions link. Sign-out remains
+a CSRF-protected POST form.
 
 When the terms text in views/terms.php changes, update ACCOUNT_TERMS_VERSION in
 includes/account_helpers.php. The version and UTC acceptance time are stored
