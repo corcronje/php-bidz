@@ -17,4 +17,7 @@ try {
     header('HTTP/1.1 500 Internal Server Error');
     exit('The account service is unavailable due to a system or database error.');
 }
+$pageTitle = 'Account';
+require dirname(__FILE__) . '/views/layout/header.php';
 require dirname(__FILE__) . '/views/account.php';
+require dirname(__FILE__) . '/views/layout/footer.php';

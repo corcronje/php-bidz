@@ -20,7 +20,11 @@ if (!isset($pageTitle)) {
     </div>
     <div id="navigation">
         <a href="index.php">Auctions</a>
+        <?php if (isset($user) && is_array($user)) { ?>
+        <a href="account.php">Account</a>
+        <?php } else { ?>
         <a href="login.php">Sign in</a>
         <a href="register.php">Register</a>
+        <?php } ?>
     </div>
     <div id="content">

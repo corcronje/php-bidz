@@ -1,7 +1,7 @@
-<h2>Active and upcoming auctions</h2>
+<h3>Active and upcoming auctions</h3>
 <form action="account.php" method="get">
 <label for="search">Search auction titles and descriptions</label>
-<input type="text" name="search" id="search" value="<?php echo auction_h($searchText); ?>">
+<input type="text" name="search" id="search" value="<?php echo auction_h($searchText); ?>" />
 <button type="submit">Search</button>
 <a href="account.php">Clear search</a>
 </form>

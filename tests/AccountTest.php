@@ -369,8 +369,11 @@ class AccountTest extends PHPUnit_Framework_TestCase
     function renderAccount($user, $auctions, $nowUtc, $searchText = '', $bidHistory = array())
     {
         $csrf = 'token';
+        $pageTitle = 'Account';
         ob_start();
+        require dirname(__FILE__) . '/../views/layout/header.php';
         require dirname(__FILE__) . '/../views/account.php';
+        require dirname(__FILE__) . '/../views/layout/footer.php';
         return ob_get_clean();
     }
 
@@ -398,8 +401,31 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertContains('Interest registered; reminder not requested', $html);
         $this->assertContains('Update preferences', $html);
         $this->assertContains('Not registered', $html);
+        $this->assertContains('assets/css/site.css', $html);
+        $this->assertContains('<h2>Account</h2>', $html);
+        $this->assertContains('<a href="index.php">Auctions</a>', $html);
+        $this->assertContains('<a href="account.php">Account</a>', $html);
+        $this->assertNotContains('<a href="login.php">Sign in</a>', $html);
+        $this->assertNotContains('<a href="register.php">Register</a>', $html);
+        $this->assertContains('<form action="logout.php" method="post">', $html);
+        $this->assertContains('name="csrf" value="token"', $html);
+        $this->assertNotContains('<a href="logout.php">', $html);
         $this->assertNotContains('private@example.com', $html);
         $this->assertNotContains('Manage bidders', $html);
+    }
+
+    function testAdminAccountKeepsAdministrationLinksWithoutBidderData()
+    {
+        $user = array('first_name' => 'A', 'last_name' => 'Admin', 'role' => 'admin');
+        $html = $this->renderAccount($user, array(), '2026-01-01 10:00:00');
+        $this->assertContains('<h3>Administration</h3>', $html);
+        $this->assertContains('href="admin_bidders.php"', $html);
+        $this->assertContains('href="admin/items.php"', $html);
+        $this->assertContains('href="admin_auctions.php"', $html);
+        $this->assertNotContains('Active and upcoming auctions', $html);
+        $this->assertNotContains('Your bid history', $html);
+        $this->assertContains('<a href="index.php">Auctions</a>', $html);
+        $this->assertContains('<a href="account.php">Account</a>', $html);
     }
 
     function testBidderSearchFormEscapesSearchAndOffersRecoveryForNoResults()

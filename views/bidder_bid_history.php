@@ -1,4 +1,4 @@
-<h2>Your bid history</h2>
+<h3>Your bid history</h3>
 <?php if (!count($bidHistory)) { ?>
 <p>You have not placed any bids yet.</p>
 <?php } else { ?>
