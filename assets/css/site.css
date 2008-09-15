@@ -58,6 +58,7 @@ body {
 table {
     width: 100%;
     border-collapse: collapse;
+    line-height: 1.4;
 }
 
 th, td {
@@ -69,6 +70,10 @@ th, td {
 
 th {
     background: #e8e5dc;
+}
+
+tr:hover td {
+    background: #f8f6ef;
 }
 
 label {
