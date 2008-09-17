@@ -91,6 +91,19 @@ input[type="text"], input[type="password"], input[type="submit"], textarea {
     border: 1px solid #999;
 }
 
+input[type="submit"], button[type="submit"] {
+    padding: 5px 10px;
+    border: 1px solid #80601f;
+    background: #e8bc67;
+    color: #20231c;
+    font: bold 13px Arial, Helvetica, sans-serif;
+    cursor: pointer;
+}
+
+input[type="submit"]:hover, button[type="submit"]:hover {
+    background: #dca94d;
+}
+
 textarea {
     width: 95%;
     height: 100px;
