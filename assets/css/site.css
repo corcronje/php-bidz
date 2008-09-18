@@ -109,17 +109,31 @@ textarea {
     height: 100px;
 }
 
+.message, .error {
+    margin: 0 0 15px;
+    padding: 10px 12px;
+    line-height: 1.4;
+}
+
 .message {
-    padding: 9px;
-    border: 1px solid #8a9e7c;
+    border: 1px solid #667e58;
     background: #eef3e9;
+    color: #284521;
 }
 
 .error {
-    padding: 9px;
-    border: 1px solid #a34a3b;
+    border: 1px solid #963e30;
     background: #f8ece9;
-    color: #762d22;
+    color: #67251b;
+}
+
+.message p, .error p {
+    margin: 0;
+}
+
+.error ul {
+    margin: 6px 0 0;
+    padding-left: 20px;
 }
 
 #footer {
