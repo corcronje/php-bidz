@@ -204,6 +204,16 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertNotContains('serial_number', $db->sql);
     }
 
+    public function testEquipmentSearchUsesPreparedPatternsForIdentificationFields()
+    {
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->equipment('loader');
+        $this->assertEquals(array('%loader%', '%loader%', '%loader%', '%loader%'), $db->parameters);
+        $this->assertContains("WHERE (title LIKE ? ESCAPE '=' OR manufacturer LIKE ? ESCAPE '=' OR model LIKE ? ESCAPE '=' OR manufacture_year LIKE ? ESCAPE '=') ORDER BY title, id", $db->sql);
+        $this->assertNotContains('serial_number', $db->sql);
+    }
+
     public function testAdminStatusFilterRejectsInvalidAndMalformedInput()
     {
         $this->assertSame('', auction_status_filter(array()));

@@ -131,9 +131,16 @@ class AuctionWorkflow
         return $lots;
     }
 
-    public function equipment()
+    public function equipment($search = '')
     {
-        return $this->query('SELECT id, title, manufacturer, model, manufacture_year FROM equipment_items ORDER BY title, id', array())->fetchAll(PDO::FETCH_ASSOC);
+        $sql = 'SELECT id, title, manufacturer, model, manufacture_year FROM equipment_items';
+        $parameters = array();
+        if ($search !== '') {
+            $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
+            $sql .= " WHERE (title LIKE ? ESCAPE '=' OR manufacturer LIKE ? ESCAPE '=' OR model LIKE ? ESCAPE '=' OR manufacture_year LIKE ? ESCAPE '=')";
+            $parameters = array($pattern, $pattern, $pattern, $pattern);
+        }
+        return $this->query($sql . ' ORDER BY title, id', $parameters)->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function saveAuction($id, $title, $description, $status, $startsAt)
