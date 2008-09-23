@@ -11,6 +11,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $auction = false;
         $searchText = '<Plant>';
         $statusFilter = '';
+        $equipmentSearch = '';
         $filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter));
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
@@ -235,6 +236,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $auction = false;
         $searchText = 'Plant & parts';
         $statusFilter = 'active';
+        $equipmentSearch = '';
         $filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter));
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
@@ -255,6 +257,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $id = '7';
         $searchText = '';
         $statusFilter = '';
+        $equipmentSearch = '';
         $filterQuery = '';
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
@@ -380,6 +383,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $id = '7';
         $searchText = '';
         $statusFilter = '';
+        $equipmentSearch = '';
         $filterQuery = '';
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');

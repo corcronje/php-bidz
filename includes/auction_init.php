@@ -33,6 +33,14 @@ function auction_status_filter($source)
     return $source['status'];
 }
 
+function auction_equipment_search_filter($source)
+{
+    if (array_key_exists('equipment_search', $source) && !is_string($source['equipment_search'])) {
+        throw new InvalidArgumentException('Invalid equipment search.');
+    }
+    return auction_input($source, 'equipment_search');
+}
+
 function auction_timezone()
 {
     return date_default_timezone_get();
