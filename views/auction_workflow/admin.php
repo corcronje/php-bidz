@@ -9,6 +9,8 @@
 <option value="">All statuses</option>
 <?php foreach (array('scheduled', 'active', 'closed') as $status) { ?><option value="<?php echo $status; ?>"<?php if ($statusFilter === $status) { ?> selected="selected"<?php } ?>><?php echo ucfirst($status); ?></option><?php } ?>
 </select>
+<label for="equipment_search">Search equipment title, manufacturer, model or year</label>
+<input type="text" name="equipment_search" id="equipment_search" value="<?php echo auction_h($equipmentSearch); ?>" />
 <input type="submit" value="Search" />
 </form>
 <?php if (!count($auctions)) { ?>
@@ -35,7 +37,9 @@
 <p><label for="lot_description">Description</label> <textarea id="lot_description" name="lot_description"></textarea></p>
 <p><input type="submit" value="Create lot" /></p></form>
 <h3>Attach equipment</h3>
-<?php if (!count($lots) || !count($equipment)) { ?><p>Create a lot and an equipment item before attaching equipment.</p><?php } else { ?>
+<?php if (!count($lots)) { ?><p>Create a lot before attaching equipment.</p><?php } ?>
+<?php if (!count($equipment)) { ?><p><?php echo $equipmentSearch !== '' ? 'No equipment matches your search. Clear or change the equipment search to see other items.' : 'Create an equipment item before attaching equipment.'; ?></p><?php } ?>
+<?php if (count($lots) && count($equipment)) { ?>
 <form action="admin_auctions.php?<?php echo auction_h($filterQuery); ?>" method="post">
 <input type="hidden" name="csrf_token" value="<?php echo auction_h($csrfToken); ?>" /><input type="hidden" name="id" value="<?php echo (int)$id; ?>" /><input type="hidden" name="action" value="attach" />
 <p><label for="lot_id">Lot</label> <select id="lot_id" name="lot_id"><?php foreach ($lots as $lot) { ?><option value="<?php echo (int)$lot['id']; ?>"><?php echo auction_h($lot['lot_number'] . ': ' . $lot['title']); ?></option><?php } ?></select></p>

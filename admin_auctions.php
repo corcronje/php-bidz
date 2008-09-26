@@ -5,6 +5,22 @@ try {
 Auth::requireAdmin();
 $workflow = new AuctionWorkflow(Database::getConnection());
 $errors = array();
+if (array_key_exists('search', $_GET) && !is_string($_GET['search'])) {
+    header('HTTP/1.1 400 Bad Request');
+    $errorMessage = 'Invalid auction search.';
+    require dirname(__FILE__) . '/views/layout/error.php';
+    exit;
+}
+$searchText = auction_input($_GET, 'search');
+try {
+    $statusFilter = auction_status_filter($_GET);
+    $equipmentSearch = auction_equipment_search_filter($_GET);
+} catch (InvalidArgumentException $exception) {
+    header('HTTP/1.1 400 Bad Request');
+    $errorMessage = $exception->getMessage();
+    require dirname(__FILE__) . '/views/layout/error.php';
+    exit;
+}
 $id = auction_input($_SERVER['REQUEST_METHOD'] == 'POST' ? $_POST : $_GET, 'id');
 $auction = AuctionWorkflow::positiveId($id) ? $workflow->auction($id) : false;
 if ($id !== '' && !$auction) {
@@ -18,22 +34,7 @@ if ($auction) {
     $values = $auction;
     $values['starts_at'] = AuctionWorkflow::utcToLocal($auction['starts_at'], auction_timezone());
 }
-if (array_key_exists('search', $_GET) && !is_string($_GET['search'])) {
-    header('HTTP/1.1 400 Bad Request');
-    $errorMessage = 'Invalid auction search.';
-    require dirname(__FILE__) . '/views/layout/error.php';
-    exit;
-}
-$searchText = auction_input($_GET, 'search');
-try {
-    $statusFilter = auction_status_filter($_GET);
-} catch (InvalidArgumentException $exception) {
-    header('HTTP/1.1 400 Bad Request');
-    $errorMessage = $exception->getMessage();
-    require dirname(__FILE__) . '/views/layout/error.php';
-    exit;
-}
-$filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter));
+$filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter, 'equipment_search' => $equipmentSearch));
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $action = auction_input($_POST, 'action');
     try {
@@ -77,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
 }
 $lots = $auction ? $workflow->lots($id, true) : array();
-$equipment = $auction ? $workflow->equipment() : array();
+$equipment = $auction ? $workflow->equipment($equipmentSearch) : array();
 $auctions = $workflow->auctions($searchText, true, $statusFilter, true);
 $csrfToken = Csrf::getToken();
 } catch (PDOException $exception) {

@@ -10,6 +10,11 @@ Administrators: admin_auctions.php (requires the account initializer and admin
 role). Equipment must already exist; this workflow does not manage equipment.
 Equipment choices retain each item's title and ID and show available
 manufacturer, model and year details to distinguish similar titles.
+The equipment search filters those choices by title, manufacturer, model or
+manufacture year. Wildcards are literal and serial numbers are not searched or
+shown. Clear the equipment search to restore all choices; malformed array
+input receives a 400 response. The equipment filter is retained alongside the
+auction filters when opening or saving an auction, lot or attached item.
 Manage auctions supports GET search across titles and descriptions; wildcard
 characters in the search are treated as literal text.
 The saved-status filter can be combined with search, or set to all statuses.

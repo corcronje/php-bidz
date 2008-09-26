@@ -11,6 +11,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $auction = false;
         $searchText = '<Plant>';
         $statusFilter = '';
+        $equipmentSearch = '';
         $filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter));
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
@@ -204,6 +205,96 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertNotContains('serial_number', $db->sql);
     }
 
+    public function testEquipmentSearchUsesPreparedPatternsForIdentificationFields()
+    {
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->equipment('loader');
+        $this->assertEquals(array('%loader%', '%loader%', '%loader%', '%loader%'), $db->parameters);
+        $this->assertContains("WHERE (title LIKE ? ESCAPE '=' OR manufacturer LIKE ? ESCAPE '=' OR model LIKE ? ESCAPE '=' OR manufacture_year LIKE ? ESCAPE '=') ORDER BY title, id", $db->sql);
+        $this->assertNotContains('serial_number', $db->sql);
+    }
+
+    public function testEquipmentSearchMatchesLiteralTextInEachIdentificationField()
+    {
+        if (!in_array('sqlite', PDO::getAvailableDrivers())) {
+            $this->markTestSkipped('PDO SQLite is required for this equipment search test.');
+        }
+        $db = new PDO('sqlite::memory:');
+        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $db->exec('CREATE TABLE equipment_items (id INTEGER, title TEXT, manufacturer TEXT, model TEXT, manufacture_year INTEGER, serial_number TEXT)');
+        $db->exec("INSERT INTO equipment_items VALUES (1, 'Loader %_=', NULL, NULL, NULL, 'private')");
+        $db->exec("INSERT INTO equipment_items VALUES (2, 'Crane', 'Maker %_=', NULL, 2007, 'private')");
+        $db->exec("INSERT INTO equipment_items VALUES (3, 'Digger', NULL, 'Model %_=', 2008, 'private')");
+        $db->exec("INSERT INTO equipment_items VALUES (4, 'Truck', 'Maker XYZ', 'Model XYZ', 2009, '%_=')");
+        $workflow = new AuctionWorkflow($db);
+        $rows = $workflow->equipment('%_=');
+        $this->assertEquals(3, count($rows));
+        $this->assertEquals(array(2, 3, 1), array($rows[0]['id'], $rows[1]['id'], $rows[2]['id']));
+        $this->assertFalse(array_key_exists('serial_number', $rows[0]));
+        $rows = $workflow->equipment('2008');
+        $this->assertEquals(1, count($rows));
+        $this->assertEquals(3, $rows[0]['id']);
+        $this->assertEquals(4, count($workflow->equipment()));
+
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->equipment("a%_='\\");
+        $this->assertEquals(array("%a=%=_=='\\%", "%a=%=_=='\\%", "%a=%=_=='\\%", "%a=%=_=='\\%"), $db->parameters);
+        $this->assertNotContains("a%_='\\", $db->sql);
+    }
+
+    public function testEquipmentSearchFilterRejectsMalformedInput()
+    {
+        $this->assertSame('', auction_equipment_search_filter(array()));
+        $this->assertSame('Loader', auction_equipment_search_filter(array('equipment_search' => ' Loader ')));
+        foreach (array(array('Loader'), array(), null, 1) as $invalid) {
+            try {
+                auction_equipment_search_filter(array('equipment_search' => $invalid));
+                $this->fail('Invalid equipment search must be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('Invalid equipment search.', $exception->getMessage());
+            }
+        }
+    }
+
+    public function testAdminEquipmentFilterRetainsStateAcrossFormsAndLinks()
+    {
+        $auction = array('id' => '7');
+        $id = '7';
+        $searchText = 'Plant & parts';
+        $statusFilter = 'active';
+        $equipmentSearch = 'Model <&';
+        $filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter, 'equipment_search' => $equipmentSearch));
+        $csrfToken = 'token<&';
+        $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
+        $auctions = array(array('id' => '7', 'title' => 'Plant', 'status' => 'active', 'starts_at' => '2008-06-11 08:00:00', 'interest_count' => '0', 'reminder_count' => '0'));
+        $lots = array(array('id' => '3', 'lot_number' => '1', 'title' => 'Lot', 'items' => array()));
+        $equipment = array(array('id' => '8', 'title' => 'Loader', 'serial_number' => 'private-serial'));
+        ob_start();
+        require dirname(__FILE__) . '/../../views/auction_workflow/admin.php';
+        $html = ob_get_clean();
+
+        $query = 'search=Plant+%26+parts&amp;status=active&amp;equipment_search=Model+%3C%26';
+        $this->assertContains('<input type="hidden" name="id" value="7" />', $html);
+        $this->assertContains('name="search" id="search" value="Plant &amp; parts"', $html);
+        $this->assertContains('<option value="active" selected="selected">Active</option>', $html);
+        $this->assertContains('name="equipment_search" id="equipment_search" value="Model &lt;&amp;"', $html);
+        $this->assertContains('admin_auctions.php?id=7&amp;' . $query, $html);
+        $this->assertContains('admin_auctions.php?' . $query, $html);
+        $this->assertEquals(3, substr_count($html, '<form action="admin_auctions.php?' . $query . '" method="post">'));
+        $this->assertEquals(3, substr_count($html, 'name="csrf_token" value="token&lt;&amp;"'));
+        $this->assertNotContains('private-serial', $html);
+
+        $equipment = array();
+        ob_start();
+        require dirname(__FILE__) . '/../../views/auction_workflow/admin.php';
+        $html = ob_get_clean();
+        $this->assertContains('No equipment matches your search.', $html);
+        $this->assertNotContains('name="equipment_id"', $html);
+        $this->assertContains('name="equipment_search" id="equipment_search" value="Model &lt;&amp;"', $html);
+    }
+
     public function testAdminStatusFilterRejectsInvalidAndMalformedInput()
     {
         $this->assertSame('', auction_status_filter(array()));
@@ -225,6 +316,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $auction = false;
         $searchText = 'Plant & parts';
         $statusFilter = 'active';
+        $equipmentSearch = '';
         $filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter));
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
@@ -245,6 +337,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $id = '7';
         $searchText = '';
         $statusFilter = '';
+        $equipmentSearch = '';
         $filterQuery = '';
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
@@ -370,6 +463,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $id = '7';
         $searchText = '';
         $statusFilter = '';
+        $equipmentSearch = '';
         $filterQuery = '';
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
