@@ -146,3 +146,22 @@ textarea {
 #footer p {
     margin: 0;
 }
+
+@media print {
+    body {
+        background: #fff;
+        color: #000;
+        font: 10pt Arial, Helvetica, sans-serif;
+    }
+
+    #page {
+        width: auto;
+        margin: 0;
+        border: 0;
+    }
+
+    #content {
+        min-height: 0;
+        padding: 0;
+    }
+}
