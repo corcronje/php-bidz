@@ -164,4 +164,25 @@ textarea {
         min-height: 0;
         padding: 0;
     }
+
+    #navigation, #footer,
+    form[action="admin_auction_report.php"],
+    #content > h2 + p > a[href="admin_auctions.php"],
+    #content > h2 + p > a[href="admin_bids.php"] {
+        display: none;
+    }
+
+    #content > h2 + p:has(+ form[action="admin_auction_report.php"]) {
+        display: none;
+    }
+
+    #masthead {
+        padding: 0 0 8pt;
+        background: transparent;
+        border-bottom: 1px solid #466a3a;
+    }
+
+    #masthead h1 {
+        font-size: 16pt;
+    }
 }
