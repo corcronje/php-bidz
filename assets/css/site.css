@@ -185,4 +185,26 @@ textarea {
     #masthead h1 {
         font-size: 16pt;
     }
+
+    table {
+        width: 100%;
+        font-size: 9pt;
+        line-height: 1.3;
+    }
+
+    th, td {
+        padding: 4pt;
+        border: 1px solid #555;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+    }
+
+    th {
+        background: #e8e5dc;
+        color: #20231c;
+    }
+
+    tr:hover td {
+        background: transparent;
+    }
 }
