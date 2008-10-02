@@ -207,4 +207,14 @@ textarea {
     tr:hover td {
         background: transparent;
     }
+
+    h2, h3 {
+        page-break-after: avoid;
+        break-after: avoid;
+    }
+
+    tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
 }
