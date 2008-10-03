@@ -1,5 +1,5 @@
 <h2>Auction report</h2>
-<p><a href="admin_auctions.php">Manage auctions</a> | <a href="admin_bids.php">Bids and sales</a></p>
+<p class="screen-only"><a href="admin_auctions.php">Manage auctions</a> | <a href="admin_bids.php">Bids and sales</a></p>
 <form action="admin_auction_report.php" method="get">
 <label for="auction_id">Auction</label>
 <select name="auction_id" id="auction_id">

@@ -146,3 +146,66 @@ textarea {
 #footer p {
     margin: 0;
 }
+
+@media print {
+    body {
+        background: #fff;
+        color: #000;
+        font: 10pt Arial, Helvetica, sans-serif;
+    }
+
+    #page {
+        width: auto;
+        margin: 0;
+        border: 0;
+    }
+
+    #content {
+        min-height: 0;
+        padding: 0;
+    }
+
+    #navigation, #footer, .screen-only,
+    form[action="admin_auction_report.php"] {
+        display: none;
+    }
+
+    #masthead {
+        padding: 0 0 8pt;
+        background: transparent;
+        border-bottom: 1px solid #466a3a;
+    }
+
+    #masthead h1 {
+        font-size: 16pt;
+    }
+
+    table {
+        width: 100%;
+        font-size: 9pt;
+        line-height: 1.3;
+    }
+
+    th, td {
+        padding: 4pt;
+        border: 1px solid #555;
+        word-wrap: break-word;
+    }
+
+    th {
+        background: #e8e5dc;
+        color: #20231c;
+    }
+
+    tr:hover td {
+        background: transparent;
+    }
+
+    h2, h3 {
+        page-break-after: avoid;
+    }
+
+    tr {
+        page-break-inside: avoid;
+    }
+}
