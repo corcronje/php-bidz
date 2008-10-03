@@ -115,6 +115,7 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $this->assertTrue(strpos($html, '&lt;script&gt;') !== false);
         $this->assertTrue(strpos($html, '&lt;Alice&gt;') !== false);
         $this->assertTrue(strpos($html, '<script>') === false);
+        $this->assertTrue(strpos($html, '<p class="screen-only">') !== false);
         $this->assertTrue(strpos($html, '<option value="2" selected="selected">&lt;Selected&gt; (#2)</option>') !== false);
         $this->assertTrue(strpos($html, '<option value="">All auctions</option>') !== false);
     }

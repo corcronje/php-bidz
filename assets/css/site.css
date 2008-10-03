@@ -165,14 +165,8 @@ textarea {
         padding: 0;
     }
 
-    #navigation, #footer,
-    form[action="admin_auction_report.php"],
-    #content > h2 + p > a[href="admin_auctions.php"],
-    #content > h2 + p > a[href="admin_bids.php"] {
-        display: none;
-    }
-
-    #content > h2 + p:has(+ form[action="admin_auction_report.php"]) {
+    #navigation, #footer, .screen-only,
+    form[action="admin_auction_report.php"] {
         display: none;
     }
 
@@ -196,7 +190,6 @@ textarea {
         padding: 4pt;
         border: 1px solid #555;
         word-wrap: break-word;
-        overflow-wrap: break-word;
     }
 
     th {
@@ -210,11 +203,9 @@ textarea {
 
     h2, h3 {
         page-break-after: avoid;
-        break-after: avoid;
     }
 
     tr {
         page-break-inside: avoid;
-        break-inside: avoid;
     }
 }
