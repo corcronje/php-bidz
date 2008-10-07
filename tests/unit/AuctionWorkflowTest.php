@@ -280,6 +280,7 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertContains('name="search" id="search" value="Plant &amp; parts"', $html);
         $this->assertContains('<option value="active" selected="selected">Active</option>', $html);
         $this->assertContains('name="equipment_search" id="equipment_search" value="Model &lt;&amp;"', $html);
+        $this->assertContains('<a href="admin_auctions.php?id=7">Clear filters</a>', $html);
         $this->assertContains('admin_auctions.php?id=7&amp;' . $query, $html);
         $this->assertContains('admin_auctions.php?' . $query, $html);
         $this->assertEquals(3, substr_count($html, '<form action="admin_auctions.php?' . $query . '" method="post">'));
