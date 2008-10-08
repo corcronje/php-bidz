@@ -317,8 +317,8 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $auction = false;
         $searchText = 'Plant & parts';
         $statusFilter = 'active';
-        $equipmentSearch = '';
-        $filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter));
+        $equipmentSearch = 'Loader';
+        $filterQuery = http_build_query(array('search' => $searchText, 'status' => $statusFilter, 'equipment_search' => $equipmentSearch));
         $csrfToken = 'token';
         $values = array('title' => '', 'description' => '', 'status' => 'scheduled', 'starts_at' => '');
         $auctions = array(array('id' => '7', 'title' => 'Plant', 'status' => 'active', 'starts_at' => '2008-06-11 08:00:00', 'interest_count' => '0', 'reminder_count' => '0'));
@@ -328,8 +328,10 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
 
         $this->assertContains('name="search" id="search" value="Plant &amp; parts"', $html);
         $this->assertContains('<option value="active" selected="selected">Active</option>', $html);
-        $this->assertContains('admin_auctions.php?id=7&amp;search=Plant+%26+parts&amp;status=active', $html);
-        $this->assertContains('<form action="admin_auctions.php?search=Plant+%26+parts&amp;status=active" method="post">', $html);
+        $this->assertContains('name="equipment_search" id="equipment_search" value="Loader"', $html);
+        $this->assertContains('<a href="admin_auctions.php">Clear filters</a>', $html);
+        $this->assertContains('admin_auctions.php?id=7&amp;search=Plant+%26+parts&amp;status=active&amp;equipment_search=Loader', $html);
+        $this->assertContains('<form action="admin_auctions.php?search=Plant+%26+parts&amp;status=active&amp;equipment_search=Loader" method="post">', $html);
     }
 
     public function testEquipmentOptionsEscapeDetailsAndAllowMissingOptionalFields()
