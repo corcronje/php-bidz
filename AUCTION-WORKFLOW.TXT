@@ -22,6 +22,8 @@ It matches the saved scheduled, active or closed value, not the effective
 status calculated from the start time. Search and filter selections are kept
 when opening or saving auctions, lots and attached equipment. Invalid status
 filter values, including array input, receive a 400 response.
+Use Clear filters to reset the auction search, saved status and equipment
+search together; the current auction stays open when one is selected.
 Each administrator list entry shows its saved status and scheduled start in
 the configured site timezone alongside its linked title, with counts of
 registered interests and current reminder requests. These counts include

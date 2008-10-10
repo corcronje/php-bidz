@@ -12,6 +12,7 @@
 <label for="equipment_search">Search equipment title, manufacturer, model or year</label>
 <input type="text" name="equipment_search" id="equipment_search" value="<?php echo auction_h($equipmentSearch); ?>" />
 <input type="submit" value="Search" />
+<a href="admin_auctions.php<?php if ($auction) { ?>?id=<?php echo rawurlencode($id); ?><?php } ?>">Clear filters</a>
 </form>
 <?php if (!count($auctions)) { ?>
 <p><?php echo $searchText !== '' || $statusFilter !== '' ? 'No auctions match your filters.' : 'No auctions found.'; ?></p>
