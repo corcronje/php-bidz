@@ -13,6 +13,22 @@ body {
     border: 1px solid #c8c3b4;
 }
 
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 10px;
+}
+
+.skip-link:focus {
+    left: 10px;
+    z-index: 1000;
+    padding: 8px 12px;
+    border: 2px solid #365b2d;
+    background: #e8bc67;
+    color: #20231c;
+    font-weight: bold;
+}
+
 #masthead {
     padding: 18px 24px;
     background: #d79a2b;
@@ -165,7 +181,7 @@ textarea {
         padding: 0;
     }
 
-    #navigation, #footer, .screen-only,
+    #navigation, #footer, .screen-only, .skip-link,
     form[action="admin_auction_report.php"] {
         display: none;
     }
