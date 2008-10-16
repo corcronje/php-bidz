@@ -13,6 +13,13 @@ May 2008 through November 2009, with the initial target being an end-to-end
 auction workflow for the May 2008 sale season. Reporting updates are planned
 for January through March 2010.
 
+Keyboard navigation
+-------------------
+
+On pages using the shared layout, press Tab to reveal the Skip to content link.
+Press Enter to move past the navigation to the page content. This works without
+JavaScript.
+
 Database setup
 --------------
 
