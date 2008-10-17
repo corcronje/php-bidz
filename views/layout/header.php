@@ -14,6 +14,7 @@ if (!isset($pageTitle)) {
 </head>
 <body>
 <div id="page">
+    <a class="skip-link" href="#content">Skip to content</a>
     <div id="masthead">
         <h1><a href="index.php">Bidz</a></h1>
         <p>Equipment auctions for earthmoving, agriculture and mining</p>
@@ -27,4 +28,4 @@ if (!isset($pageTitle)) {
         <a href="register.php">Register</a>
         <?php } ?>
     </div>
-    <div id="content">
+    <div id="content" tabindex="-1">
