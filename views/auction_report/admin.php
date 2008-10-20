@@ -1,4 +1,17 @@
 <h2>Auction report</h2>
+<?php
+$printScope = 'All auctions';
+if ($selectedAuction !== null && $selectedAuction !== '') {
+    $printScope = 'Auction #' . $selectedAuction;
+    foreach ($auctions as $auction) {
+        if ((string)$auction['id'] === $selectedAuction) {
+            $printScope = $auction['title'] . ' (#' . $auction['id'] . ')';
+            break;
+        }
+    }
+}
+?>
+<p class="print-only">Auction scope: <?php echo auction_h($printScope); ?></p>
 <p class="screen-only"><a href="admin_auctions.php">Manage auctions</a> | <a href="admin_bids.php">Bids and sales</a></p>
 <form action="admin_auction_report.php" method="get">
 <label for="auction_id">Auction</label>
