@@ -99,6 +99,26 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         }
     }
 
+    function renderScopeReport($selectedAuction, $auctions)
+    {
+        $summary = array('listed_count' => '0', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'missing_accepted_count' => '0');
+        $topSales = array();
+        $highestBids = array();
+        $bidHistory = array();
+        ob_start();
+        require dirname(__FILE__) . '/../../views/auction_report/admin.php';
+        return ob_get_clean();
+    }
+
+    function testPrintScopeShowsAllAuctionsForDefaultAndReset()
+    {
+        $auctions = array(array('id' => '2', 'title' => 'Selected'));
+        foreach (array(null, '') as $selectedAuction) {
+            $html = $this->renderScopeReport($selectedAuction, $auctions);
+            $this->assertTrue(strpos($html, '<p class="print-only">Auction scope: All auctions</p>') !== false);
+        }
+    }
+
     function testReportEscapesPrivateHistoryAndLabelsUndefinedRatio()
     {
         $auctions = array(array('id' => '2', 'title' => '<Selected>'), array('id' => '3', 'title' => 'Other'));
