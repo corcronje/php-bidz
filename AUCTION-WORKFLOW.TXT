@@ -37,6 +37,10 @@ integer cents. A positive bid increment is also required. Reserves are not publi
 Current lots shows each attached item's opening amount, increment and reserve
 to administrators; an unset reserve is shown as None. The shared lot query
 excludes reserves by default and includes them only on the admin path.
+The administrator auction report can cover all auctions or a selected auction.
+Its printout shows the selected auction title and ID, or All auctions, because
+the on-screen scope selector is hidden when printing. If the selected auction
+is no longer in the list, the printout identifies it by ID.
 
 All database timestamps are UTC. Start inputs and displays use PHP's configured
 default timezone. The site administrator must set date.timezone in php.ini to

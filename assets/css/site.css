@@ -29,6 +29,10 @@ body {
     font-weight: bold;
 }
 
+.print-only {
+    display: none;
+}
+
 #masthead {
     padding: 18px 24px;
     background: #d79a2b;
@@ -164,6 +168,10 @@ textarea {
 }
 
 @media print {
+    .print-only {
+        display: block;
+    }
+
     body {
         background: #fff;
         color: #000;
