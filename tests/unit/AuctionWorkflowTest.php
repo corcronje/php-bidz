@@ -405,6 +405,17 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertNotContains('17 OR 1=1', $db->sql);
     }
 
+    public function testBidHistorySearchUsesLiteralPreparedPatternsWithinBidderScope()
+    {
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->bidderBidHistory('17', "a%_='");
+        $this->assertEquals(array('17', "%a=%=_=='%", "%a=%=_=='%", "%a=%=_=='%", "%a=%=_=='%"), $db->parameters);
+        $this->assertContains('WHERE b.bidder_id = ? AND (a.title LIKE ? ESCAPE \'=\' OR l.lot_number LIKE ? ESCAPE \'=\' OR l.title LIKE ? ESCAPE \'=\' OR e.title LIKE ? ESCAPE \'=\')', $db->sql);
+        $this->assertContains('ORDER BY b.placed_at DESC, b.id DESC', $db->sql);
+        $this->assertNotContains("a%_='", $db->sql);
+    }
+
     public function testInterestRequiresFutureNonClosedAuctionAndCanUpdatePreference()
     {
         $db = new AuctionTestDatabase();

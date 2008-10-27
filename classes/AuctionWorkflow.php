@@ -101,9 +101,20 @@ class AuctionWorkflow
         return $this->query($sql . ' ORDER BY a.starts_at DESC, a.id DESC', $parameters)->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function bidderBidHistory($bidderId)
+    public function bidderBidHistory($bidderId, $search = '')
     {
-        return $this->query('SELECT a.id AS auction_id, a.title AS auction_title, l.lot_number, l.title AS lot_title, e.title AS item_title, b.amount_cents, b.placed_at FROM bids b JOIN auction_items ai ON ai.id = b.auction_item_id JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id WHERE b.bidder_id = ? ORDER BY b.placed_at DESC, b.id DESC', array($bidderId))->fetchAll(PDO::FETCH_ASSOC);
+        $sql = 'SELECT a.id AS auction_id, a.title AS auction_title, l.lot_number, l.title AS lot_title, e.title AS item_title, b.amount_cents, b.placed_at FROM bids b JOIN auction_items ai ON ai.id = b.auction_item_id JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id WHERE b.bidder_id = ?';
+        $parameters = array($bidderId);
+        if ($search !== '') {
+            // Escape LIKE metacharacters so search text is treated literally.
+            $pattern = '%' . str_replace(array('=', '%', '_'), array('==', '=%', '=_'), $search) . '%';
+            $sql .= " AND (a.title LIKE ? ESCAPE '=' OR l.lot_number LIKE ? ESCAPE '=' OR l.title LIKE ? ESCAPE '=' OR e.title LIKE ? ESCAPE '=')";
+            $parameters[] = $pattern;
+            $parameters[] = $pattern;
+            $parameters[] = $pattern;
+            $parameters[] = $pattern;
+        }
+        return $this->query($sql . ' ORDER BY b.placed_at DESC, b.id DESC', $parameters)->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function auction($id)
