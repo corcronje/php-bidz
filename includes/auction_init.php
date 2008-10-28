@@ -41,6 +41,14 @@ function auction_equipment_search_filter($source)
     return auction_input($source, 'equipment_search');
 }
 
+function auction_bid_history_search_filter($source)
+{
+    if (array_key_exists('bid_history_search', $source) && !is_string($source['bid_history_search'])) {
+        throw new InvalidArgumentException('Invalid bid history search.');
+    }
+    return auction_input($source, 'bid_history_search');
+}
+
 function auction_timezone()
 {
     return date_default_timezone_get();

@@ -416,6 +416,20 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertNotContains("a%_='", $db->sql);
     }
 
+    public function testBidHistorySearchFilterAcceptsTextAndRejectsMalformedInput()
+    {
+        $this->assertSame('', auction_bid_history_search_filter(array()));
+        $this->assertSame('Loader', auction_bid_history_search_filter(array('bid_history_search' => ' Loader ')));
+        foreach (array(array('Loader'), null, 1, true) as $invalid) {
+            try {
+                auction_bid_history_search_filter(array('bid_history_search' => $invalid));
+                $this->fail('Invalid bid-history search must be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('Invalid bid history search.', $exception->getMessage());
+            }
+        }
+    }
+
     public function testInterestRequiresFutureNonClosedAuctionAndCanUpdatePreference()
     {
         $db = new AuctionTestDatabase();
