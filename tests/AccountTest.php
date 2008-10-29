@@ -366,7 +366,7 @@ class AccountTest extends PHPUnit_Framework_TestCase
         }
     }
 
-    function renderAccount($user, $auctions, $nowUtc, $searchText = '', $bidHistory = array())
+    function renderAccount($user, $auctions, $nowUtc, $searchText = '', $bidHistory = array(), $bidHistorySearch = '')
     {
         $csrf = 'token';
         $pageTitle = 'Account';
@@ -439,6 +439,23 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertContains('Try another search', $html);
         $this->assertContains('<a href="account.php">Clear search</a>', $html);
         $this->assertNotContains($search, $html);
+    }
+
+    function testBidHistorySearchEscapesValuesAndPreservesBothFilters()
+    {
+        $user = array('first_name' => 'A', 'last_name' => 'Bidder', 'role' => 'bidder');
+        $search = 'Auction & title';
+        $historySearch = '<Lot %_>';
+        $html = $this->renderAccount($user, array(), '2026-01-01 10:00:00', $search, array(), $historySearch);
+        $this->assertContains('<form action="account.php" method="get">', $html);
+        $this->assertContains('name="bid_history_search" value="&lt;Lot %_&gt;"', $html);
+        $this->assertContains('name="search" id="search" value="Auction &amp; title"', $html);
+        $this->assertContains('name="search" value="Auction &amp; title"', $html);
+        $this->assertContains('name="bid_history_search" id="bid_history_search" value="&lt;Lot %_&gt;"', $html);
+        $this->assertContains('No bids match &quot;&lt;Lot %_&gt;&quot;.', $html);
+        $this->assertContains('href="account.php?bid_history_search=%3CLot%20%25_%3E"', $html);
+        $this->assertContains('href="account.php?search=Auction%20%26%20title"', $html);
+        $this->assertNotContains('<Lot %_>', $html);
     }
 
     function testBidHistoryEscapesPublicLabelsAndDisplaysOwnAmountAndUtcTime()
