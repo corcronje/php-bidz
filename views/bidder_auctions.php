@@ -1,9 +1,10 @@
 <h3>Active and upcoming auctions</h3>
 <form action="account.php" method="get">
+<input type="hidden" name="bid_history_search" value="<?php echo auction_h($bidHistorySearch); ?>" />
 <label for="search">Search auction titles and descriptions</label>
 <input type="text" name="search" id="search" value="<?php echo auction_h($searchText); ?>" />
 <button type="submit">Search</button>
-<a href="account.php">Clear search</a>
+<a href="account.php<?php echo $bidHistorySearch !== '' ? '?bid_history_search=' . rawurlencode($bidHistorySearch) : ''; ?>">Clear search</a>
 </form>
 <?php if (!count($auctions)) { ?>
 <?php if ($searchText !== '') { ?><p>No active or upcoming auctions match &quot;<?php echo auction_h($searchText); ?>&quot;. Try another search or clear the search to see all active and upcoming auctions.</p>

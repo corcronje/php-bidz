@@ -8,10 +8,14 @@ try {
         require_once dirname(__FILE__) . '/includes/auction_init.php';
         $workflow = new AuctionWorkflow(Database::getConnection());
         $searchText = auction_input($_GET, 'search');
+        $bidHistorySearch = auction_bid_history_search_filter($_GET);
         $auctions = $workflow->bidderAuctions($user['id'], $searchText);
-        $bidHistory = $workflow->bidderBidHistory($user['id']);
+        $bidHistory = $workflow->bidderBidHistory($user['id'], $bidHistorySearch);
         $nowUtc = gmdate('Y-m-d H:i:s');
     }
+} catch (InvalidArgumentException $e) {
+    header('HTTP/1.1 400 Bad Request');
+    exit('Invalid bid history search.');
 } catch (Exception $e) {
     account_log_exception('protected account page', $e);
     header('HTTP/1.1 500 Internal Server Error');

@@ -1,6 +1,16 @@
 <h3>Your bid history</h3>
+<form action="account.php" method="get">
+<input type="hidden" name="search" value="<?php echo auction_h($searchText); ?>" />
+<label for="bid_history_search">Search auction, lot number or title, and equipment title</label>
+<input type="text" name="bid_history_search" id="bid_history_search" value="<?php echo auction_h($bidHistorySearch); ?>" />
+<button type="submit">Search</button>
+<a href="account.php<?php echo $searchText !== '' ? '?search=' . rawurlencode($searchText) : ''; ?>">Clear search</a>
+</form>
 <?php if (!count($bidHistory)) { ?>
+<?php if ($bidHistorySearch !== '') { ?><p>No bids match &quot;<?php echo auction_h($bidHistorySearch); ?>&quot;.</p>
+<?php } else { ?>
 <p>You have not placed any bids yet.</p>
+<?php } ?>
 <?php } else { ?>
 <table summary="Your bids, newest first">
 <thead><tr><th>Auction</th><th>Lot</th><th>Item</th><th>Your bid (ZAR)</th><th>Bid time (UTC)</th></tr></thead>

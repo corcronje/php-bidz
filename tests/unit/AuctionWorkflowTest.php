@@ -405,6 +405,31 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
         $this->assertNotContains('17 OR 1=1', $db->sql);
     }
 
+    public function testBidHistorySearchUsesLiteralPreparedPatternsWithinBidderScope()
+    {
+        $db = new AuctionTestDatabase();
+        $workflow = new AuctionWorkflow($db);
+        $workflow->bidderBidHistory('17', "a%_='");
+        $this->assertEquals(array('17', "%a=%=_=='%", "%a=%=_=='%", "%a=%=_=='%", "%a=%=_=='%"), $db->parameters);
+        $this->assertContains('WHERE b.bidder_id = ? AND (a.title LIKE ? ESCAPE \'=\' OR l.lot_number LIKE ? ESCAPE \'=\' OR l.title LIKE ? ESCAPE \'=\' OR e.title LIKE ? ESCAPE \'=\')', $db->sql);
+        $this->assertContains('ORDER BY b.placed_at DESC, b.id DESC', $db->sql);
+        $this->assertNotContains("a%_='", $db->sql);
+    }
+
+    public function testBidHistorySearchFilterAcceptsTextAndRejectsMalformedInput()
+    {
+        $this->assertSame('', auction_bid_history_search_filter(array()));
+        $this->assertSame('Loader', auction_bid_history_search_filter(array('bid_history_search' => ' Loader ')));
+        foreach (array(array('Loader'), null, 1, true) as $invalid) {
+            try {
+                auction_bid_history_search_filter(array('bid_history_search' => $invalid));
+                $this->fail('Invalid bid-history search must be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('Invalid bid history search.', $exception->getMessage());
+            }
+        }
+    }
+
     public function testInterestRequiresFutureNonClosedAuctionAndCanUpdatePreference()
     {
         $db = new AuctionTestDatabase();

@@ -19,13 +19,18 @@ patterns with ESCAPE '='. Matching otherwise follows the database collation.
 Closed auctions remain excluded, and each result retains only the signed-in
 bidder's interest and reminder fields. The search value is HTML-escaped in
 the form and no-results message; Clear search returns to the full list.
-The bidder account also has a read-only "Your bid history" section, independent
-of the auction search. It lists every bid by the signed-in bidder, including
-bids in closed auctions, newest first (bid ID descending breaks timestamp
-ties). Each row shows the public auction link, lot number/title, item title,
-the bidder's own amount in ZAR, and the bid time explicitly in UTC. Amounts
-use string-based cents formatting, avoiding floating-point or native integer
-overflow. No winning-bid or sale status is implied. An empty history shows
+The bidder account also has a read-only "Your bid history" section with an
+optional search for auction title, lot number or title, and equipment title.
+Search terms use prepared literal LIKE patterns; the separate auction and
+history search forms preserve each other's filters and can be cleared
+independently. Only signed-in bidders see this history and search; malformed
+non-text bid_history_search input returns HTTP 400. The history lists every
+bid by the signed-in bidder, including bids in closed auctions, newest first
+(bid ID descending breaks timestamp ties). Each row shows the public auction
+link, lot number/title, item title, the bidder's own amount in ZAR, and the
+bid time explicitly in UTC. Amounts use string-based cents formatting,
+avoiding floating-point or native integer overflow. No winning-bid or sale
+status is implied. An empty history shows
 "You have not placed any bids yet."
 
 Signed-in bidders and administrators can follow "Change password" from
