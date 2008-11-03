@@ -43,7 +43,8 @@ function auction_equipment_search_filter($source)
 
 function auction_bid_history_search_filter($source)
 {
-    if (array_key_exists('bid_history_search', $source) && !is_string($source['bid_history_search'])) {
+    if (array_key_exists('bid_history_search', $source) &&
+        (!is_string($source['bid_history_search']) || strlen($source['bid_history_search']) > 190)) {
         throw new InvalidArgumentException('Invalid bid history search.');
     }
     return auction_input($source, 'bid_history_search');
