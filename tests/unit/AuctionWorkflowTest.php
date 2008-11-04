@@ -420,10 +420,26 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
     {
         $this->assertSame('', auction_bid_history_search_filter(array()));
         $this->assertSame('Loader', auction_bid_history_search_filter(array('bid_history_search' => ' Loader ')));
-        foreach (array(array('Loader'), null, 1, true) as $invalid) {
+        foreach (array(array(), array('Loader'), null, 1, true, new stdClass()) as $invalid) {
             try {
                 auction_bid_history_search_filter(array('bid_history_search' => $invalid));
                 $this->fail('Invalid bid-history search must be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('Invalid bid history search.', $exception->getMessage());
+            }
+        }
+    }
+
+    public function testBidHistorySearchFilterLimitsRawInputTo190Bytes()
+    {
+        $maximum = str_repeat('a', 187) . '%_=';
+        $this->assertSame($maximum, auction_bid_history_search_filter(array('bid_history_search' => $maximum)));
+        $multibyte = str_repeat("\xc3\xa9", 95);
+        $this->assertSame($multibyte, auction_bid_history_search_filter(array('bid_history_search' => $multibyte)));
+        foreach (array($maximum . 'a', ' ' . $maximum, $multibyte . 'a') as $invalid) {
+            try {
+                auction_bid_history_search_filter(array('bid_history_search' => $invalid));
+                $this->fail('An overlong bid-history search must be rejected.');
             } catch (InvalidArgumentException $exception) {
                 $this->assertEquals('Invalid bid history search.', $exception->getMessage());
             }
