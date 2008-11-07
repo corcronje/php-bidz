@@ -24,7 +24,9 @@ optional search for auction title, lot number or title, and equipment title.
 Search terms use prepared literal LIKE patterns; the separate auction and
 history search forms preserve each other's filters and can be cleared
 independently. Only signed-in bidders see this history and search; malformed
-non-text bid_history_search input returns HTTP 400. The history lists every
+non-text bid_history_search input or input over 190 bytes returns HTTP 400.
+The byte limit applies before trimming, including whitespace and multibyte
+text; the form also limits input to 190 characters. The history lists every
 bid by the signed-in bidder, including bids in closed auctions, newest first
 (bid ID descending breaks timestamp ties). Each row shows the public auction
 link, lot number/title, item title, the bidder's own amount in ZAR, and the

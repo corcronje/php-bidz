@@ -451,7 +451,7 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $this->assertContains('name="bid_history_search" value="&lt;Lot %_&gt;"', $html);
         $this->assertContains('name="search" id="search" value="Auction &amp; title"', $html);
         $this->assertContains('name="search" value="Auction &amp; title"', $html);
-        $this->assertContains('name="bid_history_search" id="bid_history_search" value="&lt;Lot %_&gt;"', $html);
+        $this->assertContains('name="bid_history_search" id="bid_history_search" maxlength="190" value="&lt;Lot %_&gt;"', $html);
         $this->assertContains('No bids match &quot;&lt;Lot %_&gt;&quot;.', $html);
         $this->assertContains('href="account.php?bid_history_search=%3CLot%20%25_%3E"', $html);
         $this->assertContains('href="account.php?search=Auction%20%26%20title"', $html);

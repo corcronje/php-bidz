@@ -2,7 +2,7 @@
 <form action="account.php" method="get">
 <input type="hidden" name="search" value="<?php echo auction_h($searchText); ?>" />
 <label for="bid_history_search">Search auction, lot number or title, and equipment title</label>
-<input type="text" name="bid_history_search" id="bid_history_search" value="<?php echo auction_h($bidHistorySearch); ?>" />
+<input type="text" name="bid_history_search" id="bid_history_search" maxlength="190" value="<?php echo auction_h($bidHistorySearch); ?>" />
 <button type="submit">Search</button>
 <a href="account.php<?php echo $searchText !== '' ? '?search=' . rawurlencode($searchText) : ''; ?>">Clear search</a>
 </form>
