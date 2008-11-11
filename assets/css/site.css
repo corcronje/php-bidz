@@ -79,6 +79,31 @@ a:focus, input:focus, select:focus, textarea:focus, button:focus {
     color: #365b2d;
 }
 
+.bidder {
+    padding: 14px 0;
+    border-top: 1px solid #c8c3b4;
+}
+
+.bidder h3 {
+    margin: 0 0 8px;
+    color: #365b2d;
+}
+
+.bidder dl {
+    margin: 0 0 10px;
+}
+
+.bidder dt {
+    float: left;
+    clear: left;
+    width: 100px;
+    font-weight: bold;
+}
+
+.bidder dd {
+    margin: 0 0 4px 105px;
+}
+
 table {
     width: 100%;
     border-collapse: collapse;
