@@ -255,8 +255,38 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $this->assertContains('admin_bidder_edit.php?id=1', $html);
         $this->assertContains('admin_bidder_edit.php?id=2', $html);
         $this->assertContains('action="admin_bidder_status.php" method="post"', $html);
-        $this->assertContains('>Block</button>', $html);
-        $this->assertContains('>Reinstate</button>', $html);
+        $this->assertContains('name="csrf" value="token" />', $html);
+        $this->assertContains('name="blocked" value="1" />', $html);
+        $this->assertContains('name="blocked" value="0" />', $html);
+        $this->assertContains('type="submit" value="Block" />', $html);
+        $this->assertContains('type="submit" value="Reinstate" />', $html);
+    }
+
+    function testListUsesSharedLayoutAndSignedInAdminNavigation()
+    {
+        $user = array('id' => 7, 'role' => 'admin');
+        $pageTitle = 'Manage bidders';
+        $bidder = $this->input();
+        $bidder['id'] = '1';
+        $bidder['first_name'] = 'Alice';
+        $bidder['is_blocked'] = '0';
+        $bidders = array($bidder);
+        $csrf = 'token';
+        $search = '';
+        $blocked = '';
+        ob_start();
+        require dirname(__FILE__) . '/../views/layout/header.php';
+        require dirname(__FILE__) . '/../views/admin_bidders.php';
+        require dirname(__FILE__) . '/../views/layout/footer.php';
+        $html = ob_get_clean();
+
+        $this->assertContains('XHTML 1.0 Strict', $html);
+        $this->assertContains('href="assets/css/site.css"', $html);
+        $this->assertContains('<a href="account.php">Account</a>', $html);
+        $this->assertNotContains('href="login.php">Sign in</a>', $html);
+        $this->assertNotContains('href="register.php">Register</a>', $html);
+        $this->assertContains('<h2>Manage bidders</h2>', $html);
+        $this->assertContains('<h3>Alice Bidder</h3>', $html);
     }
 
     function testSearchAndEmptyListHaveUsefulEmptyStates()
