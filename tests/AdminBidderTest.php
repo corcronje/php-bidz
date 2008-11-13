@@ -289,6 +289,26 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $this->assertContains('<h3>Alice Bidder</h3>', $html);
     }
 
+    function testPublicAuctionTemplatesDoNotReadBidderContactFields()
+    {
+        $publicTemplates = array_merge(
+            glob(dirname(__FILE__) . '/../views/auction/*.php'),
+            array(
+                dirname(__FILE__) . '/../views/auction_workflow/list.php',
+                dirname(__FILE__) . '/../views/auction_workflow/detail.php'
+            )
+        );
+        $contactFields = array('email', 'company', 'phone', 'address_line1',
+            'address_line2', 'city', 'region', 'postal_code', 'country');
+        foreach ($publicTemplates as $templatePath) {
+            $template = file_get_contents($templatePath);
+            foreach ($contactFields as $field) {
+                $this->assertNotContains("['" . $field . "']", $template);
+                $this->assertNotContains('["' . $field . '"]', $template);
+            }
+        }
+    }
+
     function testSearchAndEmptyListHaveUsefulEmptyStates()
     {
         $bidders = array();
