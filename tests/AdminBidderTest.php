@@ -289,6 +289,79 @@ class AdminBidderTest extends PHPUnit_Framework_TestCase
         $this->assertContains('<h3>Alice Bidder</h3>', $html);
     }
 
+    function testEditUsesSharedLayoutAndSignedInAdminNavigation()
+    {
+        $user = array('id' => 7, 'role' => 'admin');
+        $pageTitle = 'Edit bidder';
+        $id = '1';
+        $data = $this->input();
+        $errors = array();
+        $csrf = 'token';
+        ob_start();
+        require dirname(__FILE__) . '/../views/layout/header.php';
+        require dirname(__FILE__) . '/../views/admin_bidder_edit.php';
+        require dirname(__FILE__) . '/../views/layout/footer.php';
+        $html = ob_get_clean();
+
+        $this->assertContains('XHTML 1.0 Strict', $html);
+        $this->assertContains('<title>Edit bidder - Bidz</title>', $html);
+        $this->assertContains('href="assets/css/site.css"', $html);
+        $this->assertContains('<a href="account.php">Account</a>', $html);
+        $this->assertNotContains('href="login.php">Sign in</a>', $html);
+        $this->assertNotContains('href="register.php">Register</a>', $html);
+        $this->assertContains('<h2>Edit bidder</h2>', $html);
+        $this->assertContains('<div id="footer">', $html);
+        $this->assertEquals(1, substr_count($html, '<!DOCTYPE'));
+        $this->assertNotContains('class="error"', $html);
+
+        $entry = file_get_contents(dirname(__FILE__) . '/../admin_bidder_edit.php');
+        $this->assertContains('$user = Auth::requireAdmin();', $entry);
+        $this->assertContains("'/views/layout/header.php'", $entry);
+        $this->assertContains("'/views/admin_bidder_edit.php'", $entry);
+        $this->assertContains("'/views/layout/footer.php'", $entry);
+    }
+
+    function testEditEscapesErrorsAndBidderData()
+    {
+        $id = '1';
+        $data = $this->input();
+        $data['first_name'] = '"><script>alert(1)</script>';
+        $data['company'] = "O'Reilly & Sons";
+        $data['region'] = null;
+        unset($data['postal_code']);
+        $errors = array('<b>Invalid</b> & "unsafe"', "Can't save");
+        $csrf = 'token';
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin_bidder_edit.php';
+        $html = ob_get_clean();
+
+        $this->assertContains('<div class="error">', $html);
+        $this->assertContains('<li>&lt;b&gt;Invalid&lt;/b&gt; &amp; &quot;unsafe&quot;</li>', $html);
+        $this->assertContains('<li>Can&#039;t save</li>', $html);
+        $this->assertContains('value="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"', $html);
+        $this->assertContains('value="O&#039;Reilly &amp; Sons"', $html);
+        $this->assertContains('name="region" value=""', $html);
+        $this->assertContains('name="postal_code" value=""', $html);
+        $this->assertNotContains('<script>', $html);
+        $this->assertNotContains('<b>Invalid</b>', $html);
+    }
+
+    function testEditFormPostsEscapedTokenAndAction()
+    {
+        $id = '1"&';
+        $data = $this->input();
+        $errors = array();
+        $csrf = 'token"&';
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin_bidder_edit.php';
+        $html = ob_get_clean();
+
+        $this->assertContains('action="admin_bidder_edit.php?id=1&quot;&amp;" method="post"', $html);
+        $this->assertContains('type="hidden" name="csrf" value="token&quot;&amp;" />', $html);
+        $this->assertContains('<button type="submit">Save</button>', $html);
+        $this->assertContains('<a href="admin_bidders.php">Back to bidders</a>', $html);
+    }
+
     function testPublicAuctionTemplatesDoNotReadBidderContactFields()
     {
         $publicTemplates = array_merge(
