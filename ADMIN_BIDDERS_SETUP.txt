@@ -34,6 +34,11 @@ when the account authentication helper reloads their status. Reinstatement
 allows them to sign in again; it does not restore a revoked session. Keep
 server logs and backups restricted as they may contain sensitive information.
 
+Choose Edit beside a bidder to update their contact details. The edit page
+uses the same navigation and styling as the list. Save submits a protected
+form; validation errors are shown on the page so the details can be corrected.
+Use Back to bidders to return without saving.
+
 Use the search form on the bidder list to find partial first names, last names,
 email addresses, company names or phone numbers. Leading and trailing
 whitespace is ignored; %, _ and = are treated literally. Matching follows the
