@@ -434,7 +434,7 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $search = '<script>"\'&';
         $html = $this->renderAccount($user, array(), '2026-01-01 10:00:00', $search);
         $this->assertContains('<form action="account.php" method="get">', $html);
-        $this->assertContains('name="search" id="search" value="&lt;script&gt;&quot;&#039;&amp;"', $html);
+        $this->assertContains('name="search" id="search" maxlength="190" value="&lt;script&gt;&quot;&#039;&amp;"', $html);
         $this->assertContains('No active or upcoming auctions match &quot;&lt;script&gt;&quot;&#039;&amp;&quot;.', $html);
         $this->assertContains('Try another search', $html);
         $this->assertContains('<a href="account.php">Clear search</a>', $html);
@@ -449,7 +449,7 @@ class AccountTest extends PHPUnit_Framework_TestCase
         $html = $this->renderAccount($user, array(), '2026-01-01 10:00:00', $search, array(), $historySearch);
         $this->assertContains('<form action="account.php" method="get">', $html);
         $this->assertContains('name="bid_history_search" value="&lt;Lot %_&gt;"', $html);
-        $this->assertContains('name="search" id="search" value="Auction &amp; title"', $html);
+        $this->assertContains('name="search" id="search" maxlength="190" value="Auction &amp; title"', $html);
         $this->assertContains('name="search" value="Auction &amp; title"', $html);
         $this->assertContains('name="bid_history_search" id="bid_history_search" maxlength="190" value="&lt;Lot %_&gt;"', $html);
         $this->assertContains('No bids match &quot;&lt;Lot %_&gt;&quot;.', $html);

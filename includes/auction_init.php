@@ -41,6 +41,15 @@ function auction_equipment_search_filter($source)
     return auction_input($source, 'equipment_search');
 }
 
+function auction_account_search_filter($source)
+{
+    if (array_key_exists('search', $source) &&
+        (!is_string($source['search']) || strlen($source['search']) > 190)) {
+        throw new InvalidArgumentException('Invalid auction search.');
+    }
+    return auction_input($source, 'search');
+}
+
 function auction_bid_history_search_filter($source)
 {
     if (array_key_exists('bid_history_search', $source) &&

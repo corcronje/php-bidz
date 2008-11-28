@@ -376,13 +376,49 @@ class AuctionWorkflowTest extends PHPUnit_Framework_TestCase
     {
         $db = new AuctionTestDatabase();
         $workflow = new AuctionWorkflow($db);
-        $workflow->bidderAuctions('17', "a%_='");
+        $search = auction_account_search_filter(array('search' => " a%_=' "));
+        $workflow->bidderAuctions('17', $search);
         $this->assertEquals(array('17', "%a=%=_=='%", "%a=%=_=='%"), $db->parameters);
         $this->assertNotContains("a%_='", $db->sql);
         $this->assertContains("WHERE a.status <> 'closed' AND (a.title LIKE ? ESCAPE '=' OR a.description LIKE ? ESCAPE '=')", $db->sql);
         $this->assertContains('LEFT JOIN auction_interests i ON i.auction_id = a.id AND i.bidder_id = ?', $db->sql);
         $this->assertContains('i.auction_id AS interest_auction_id, i.reminder_requested', $db->sql);
         $this->assertContains('ORDER BY a.starts_at DESC, a.id DESC', $db->sql);
+    }
+
+    public function testAccountSearchFilterAcceptsTrimmedTextAndRejectsNonStrings()
+    {
+        $this->assertSame('', auction_account_search_filter(array()));
+        foreach (array('' => '', ' ' => '', ' Loader ' => 'Loader', ' 0 ' => '0') as $input => $expected) {
+            $this->assertSame($expected, auction_account_search_filter(array('search' => $input)));
+        }
+        foreach (array(array(), array('Loader'), array('nested' => array('Loader')), null, 0, 1.5, false, true, new stdClass()) as $invalid) {
+            try {
+                auction_account_search_filter(array('search' => $invalid));
+                $this->fail('Non-string account search must be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('Invalid auction search.', $exception->getMessage());
+            }
+        }
+    }
+
+    public function testAccountSearchFilterLimitsRawInputTo190Bytes()
+    {
+        $maximum = str_repeat('a', 187) . '%_=';
+        $multibyte = str_repeat("\xc3\xa9", 95);
+        foreach (array(substr($maximum, 1), $maximum, $multibyte) as $valid) {
+            $this->assertSame($valid, auction_account_search_filter(array('search' => $valid)));
+        }
+        $this->assertSame(str_repeat('a', 188), auction_account_search_filter(array('search' => ' ' . str_repeat('a', 188) . ' ')));
+        $this->assertSame('', auction_account_search_filter(array('search' => str_repeat(' ', 190))));
+        foreach (array($maximum . 'a', ' ' . $maximum, $maximum . ' ', $multibyte . 'a', str_repeat("\xc3\xa9", 96), str_repeat(' ', 191)) as $invalid) {
+            try {
+                auction_account_search_filter(array('search' => $invalid));
+                $this->fail('An account search over 190 raw bytes must be rejected.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertEquals('Invalid auction search.', $exception->getMessage());
+            }
+        }
     }
 
     public function testBidHistoryIsPreparedAndLimitedToTheRequestedBidder()

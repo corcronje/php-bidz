@@ -12,8 +12,11 @@ bidder's own interest and reminder preference, with a link to update upcoming
 auction preferences. For an upcoming auction, submit the interest form again
 with the reminder box checked or unchecked to change that preference. Bidders
 can search auction titles and descriptions using
-the account page's GET form (account.php?search=...). Search text is trimmed;
-an empty search lists all active and upcoming auctions. Percent signs,
+the account page's GET form (account.php?search=...). Auction search accepts
+only strings of at most 190 bytes before trimming; non-string search values
+(including search[]=...) and longer input return HTTP 400 using the shared
+layout error page. Valid search text is trimmed; an absent or empty search
+lists all active and upcoming auctions. Percent signs,
 underscores and equals signs are matched literally using prepared LIKE
 patterns with ESCAPE '='. Matching otherwise follows the database collation.
 Closed auctions remain excluded, and each result retains only the signed-in
@@ -23,10 +26,13 @@ The bidder account also has a read-only "Your bid history" section with an
 optional search for auction title, lot number or title, and equipment title.
 Search terms use prepared literal LIKE patterns; the separate auction and
 history search forms preserve each other's filters and can be cleared
-independently. Only signed-in bidders see this history and search; malformed
-non-text bid_history_search input or input over 190 bytes returns HTTP 400.
-The byte limit applies before trimming, including whitespace and multibyte
-text; the form also limits input to 190 characters. The history lists every
+independently. Only signed-in bidders see these searches. Like auction search,
+bid_history_search accepts only strings of at most 190 bytes before trimming;
+non-string or longer input returns HTTP 400 using the shared layout error page.
+Both byte limits include whitespace and multibyte text before trimming; both
+forms also limit input to 190 characters, which is not a substitute for the
+server-side byte limits. Neither limit changes admin or public auction search.
+The history lists every
 bid by the signed-in bidder, including bids in closed auctions, newest first
 (bid ID descending breaks timestamp ties). Each row shows the public auction
 link, lot number/title, item title, the bidder's own amount in ZAR, and the
@@ -117,7 +123,8 @@ When the terms text in views/terms.php changes, update ACCOUNT_TERMS_VERSION in
 includes/account_helpers.php. The version and UTC acceptance time are stored
 on registration. PHPUnit 3-style account and search rendering tests are in
 tests/AccountTest.php; bidder search and bid-history query tests are in
-tests/unit/AuctionWorkflowTest.php. Bid-history rendering and empty-state
+tests/unit/AuctionWorkflowTest.php, including account search malformed-value,
+raw-byte boundary, multibyte and whitespace cases. Bid-history rendering and empty-state
 tests are also in tests/AccountTest.php. These additions use PHP 5.2-era
 syntax and PHPUnit_Framework_TestCase; current PHPUnit releases do not
 support that legacy API without adaptation.
