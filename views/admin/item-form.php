@@ -1,5 +1,5 @@
 <?php require dirname(__FILE__) . '/header.php'; ?>
-<?php if ($errors) { ?><div><p>Please correct the following:</p><ul><?php foreach ($errors as $error) { ?><li><?php echo itemEscape($error); ?></li><?php } ?></ul></div><?php } ?>
+<?php if ($errors) { ?><div class="error"><p>Please correct the following:</p><ul><?php foreach ($errors as $error) { ?><li><?php echo itemEscape($error); ?></li><?php } ?></ul></div><?php } ?>
 <form action="<?php echo $id ? 'item-edit.php?id=' . (int) $id : 'item-create.php'; ?>" method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf_token" value="<?php echo itemEscape($csrfToken); ?>" />
 <p><label for="title">Title (required)</label><br /><input type="text" id="title" name="title" maxlength="190" value="<?php echo itemEscape($fields['title']); ?>" /></p>

@@ -24,6 +24,10 @@ images. Upload validation requires the type and MIME reported by getimagesize
 to identify a JPEG; it does not fully decode the image. No uploaded image is
 sent by email.
 
+Equipment administration pages use the shared site stylesheet and provide
+navigation to the account page and equipment list. Their existing forms and
+administration URLs remain unchanged.
+
 The administrator equipment list shows each item's ID, manufacturer, model and
 manufacture year, plus its attached JPEG count as n / 5 so missing photos are
 easy to spot. The count uses stored image metadata; the list does not expose
