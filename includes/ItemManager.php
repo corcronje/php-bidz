@@ -303,6 +303,38 @@ class ItemManager
         $this->cleanup($names);
     }
 
+    function moveImage($itemId, $imageId, $direction)
+    {
+        if ($direction !== 'up' && $direction !== 'down') throw new InvalidArgumentException('Invalid image direction.');
+        $this->db->beginTransaction();
+        try {
+            if (!$this->item($itemId, true)) throw new ItemException('Item not found.');
+            $q = $this->db->prepare('SELECT id, display_order FROM equipment_images WHERE equipment_item_id = ? ORDER BY display_order, id FOR UPDATE');
+            $q->execute(array($itemId));
+            $images = $q->fetchAll(PDO::FETCH_ASSOC);
+            $position = null;
+            foreach ($images as $index => $image) {
+                if ((string) $image['id'] === (string) $imageId) $position = $index;
+            }
+            if ($position === null) throw new ItemException('Image not found.');
+            $next = $position + ($direction === 'up' ? -1 : 1);
+            if ($next >= 0 && $next < count($images)) {
+                $image = $images[$position];
+                $images[$position] = $images[$next];
+                $images[$next] = $image;
+                // Resequence to handle gaps after deletion and tied legacy positions.
+                $q = $this->db->prepare('UPDATE equipment_images SET display_order = ? WHERE id = ? AND equipment_item_id = ?');
+                foreach ($images as $index => $image) {
+                    $q->execute(array($index + 1, $image['id'], $itemId));
+                }
+            }
+            if (!$this->db->commit()) throw new ItemException('Could not move image.');
+        } catch (Exception $e) {
+            try { $this->db->rollBack(); } catch (Exception $rollback) {}
+            throw $e;
+        }
+    }
+
     function changeImage($itemId, $imageId, $upload)
     {
         $newName = null; $oldName = null;
