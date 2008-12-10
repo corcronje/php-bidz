@@ -384,6 +384,46 @@ class ItemManagerTest extends PHPUnit_Framework_TestCase
         $this->assertEquals(1, count($items));
         $this->assertEquals(5, $items[0]['image_count']);
     }
+    function renderImageOrderForm($images)
+    {
+        $pageTitle = 'Edit equipment item';
+        $id = 7;
+        $csrfToken = 'token&"';
+        $errors = array();
+        $fields = $this->validFields();
+        ob_start();
+        require dirname(__FILE__) . '/../views/admin/item-form.php';
+        return ob_get_clean();
+    }
+    function testImageMoveFormsUsePostAndCsrfAndHideImpossibleDirections()
+    {
+        $images = array(
+            array('id' => 11, 'storage_path' => 'private-a.jpg'),
+            array('id' => 12, 'storage_path' => 'private-b.jpg'),
+            array('id' => 13, 'storage_path' => 'private-c.jpg')
+        );
+        $html = $this->renderImageOrderForm($images);
+        preg_match_all('/<form action="item-image-move.php" method="post">(.*?)<\/form>/s', $html, $matches);
+        $this->assertEquals(3, count($matches[1]));
+        foreach ($matches[1] as $index => $form) {
+            $this->assertContains('name="csrf_token" value="token&amp;&quot;"', $form);
+            $this->assertContains('name="item_id" value="7"', $form);
+            $this->assertContains('name="image_id" value="' . (11 + $index) . '"', $form);
+            $this->assertEquals($index > 0, strpos($form, 'value="up"') !== false);
+            $this->assertEquals($index < 2, strpos($form, 'value="down"') !== false);
+            $this->assertFalse(strpos($html, $images[$index]['storage_path']) !== false);
+        }
+        $this->assertEquals(3, substr_count($html, 'action="item-image-replace.php"'));
+        $this->assertEquals(3, substr_count($html, 'action="item-image-delete.php"'));
+        $this->assertContains('Image moves are saved immediately.', $html);
+    }
+    function testEmptyAndSingleImageFormsHaveNoMoveAction()
+    {
+        foreach (array(array(), array(array('id' => 11))) as $images) {
+            $html = $this->renderImageOrderForm($images);
+            $this->assertFalse(strpos($html, 'action="item-image-move.php"') !== false);
+        }
+    }
     function testAdminEquipmentListDoesNotRenderSerialNumber()
     {
         $pageTitle = 'Equipment items';
