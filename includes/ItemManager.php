@@ -1,6 +1,7 @@
 <?php
 /* Item administration and private JPEG storage. */
 class ItemException extends Exception {}
+class ItemNotFoundException extends ItemException {}
 class ItemConflictException extends ItemException {}
 
 class ItemManager
@@ -308,7 +309,7 @@ class ItemManager
         if ($direction !== 'up' && $direction !== 'down') throw new InvalidArgumentException('Invalid image direction.');
         $this->db->beginTransaction();
         try {
-            if (!$this->item($itemId, true)) throw new ItemException('Item not found.');
+            if (!$this->item($itemId, true)) throw new ItemNotFoundException('Item not found.');
             $q = $this->db->prepare('SELECT id, display_order FROM equipment_images WHERE equipment_item_id = ? ORDER BY display_order, id FOR UPDATE');
             $q->execute(array($itemId));
             $images = $q->fetchAll(PDO::FETCH_ASSOC);
@@ -316,7 +317,7 @@ class ItemManager
             foreach ($images as $index => $image) {
                 if ((string) $image['id'] === (string) $imageId) $position = $index;
             }
-            if ($position === null) throw new ItemException('Image not found.');
+            if ($position === null) throw new ItemNotFoundException('Image not found.');
             $next = $position + ($direction === 'up' ? -1 : 1);
             if ($next >= 0 && $next < count($images)) {
                 $image = $images[$position];

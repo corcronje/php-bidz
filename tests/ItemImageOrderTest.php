@@ -112,7 +112,7 @@ class ItemImageOrderTest extends PHPUnit_Framework_TestCase
             try {
                 $manager->moveImage(7, $case[1], 'up');
                 $this->fail('Missing or unrelated image must be rejected.');
-            } catch (ItemException $e) {}
+            } catch (ItemNotFoundException $e) {}
             $this->assertTrue($db->rolledBack);
             $this->assertFalse($db->committed);
             $this->assertEquals($before, $db->rows);

@@ -14,6 +14,7 @@ function itemError($message, $status)
 }
 function itemException($e)
 {
+    if ($e instanceof ItemNotFoundException) itemError($e->getMessage(), '404 Not Found');
     if ($e instanceof ItemConflictException) itemError($e->getMessage(), '409 Conflict');
     if ($e instanceof ItemException) itemError($e->getMessage(), '500 Internal Server Error');
     error_log('Item administration failed: ' . $e->getMessage());

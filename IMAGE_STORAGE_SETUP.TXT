@@ -62,6 +62,7 @@ image belongs to the item. Ordering changes run in a database transaction,
 locking the item first and then its images in display_order, id order. All
 existing item/image mutations lock the item first, so moves serialize with
 uploads, replacements and deletions. A write failure rolls back the move.
+A stale item/image reference returns 404; an invalid direction returns 400.
 A stale request that tries to move beyond an edge safely does nothing.
 
 Moves use the current database order, not a position supplied by the browser.
