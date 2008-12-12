@@ -17,9 +17,16 @@ for ($i = 1; $i <= $slots; $i++) { ?><p><label for="image_<?php echo $i; ?>">Ima
 </fieldset><p><input type="submit" value="Save item" /></p></form>
 <?php if ($id) { ?>
 <h2>Existing images</h2>
+<p>Images are shown in auction display order. Move a photo up to make it appear earlier; the first photo is shown first in auctions. Image moves are saved immediately.</p>
 <?php if (!$images) { ?><p>No images.</p><?php } ?>
-<?php foreach ($images as $image) { ?>
+<?php foreach ($images as $imageIndex => $image) { ?>
 <div><p><img src="item-image.php?id=<?php echo (int) $image['id']; ?>" alt="<?php echo itemEscape($fields['title']); ?>" width="120" /></p>
+<?php if (count($images) > 1) { ?>
+<form action="item-image-move.php" method="post">
+<input type="hidden" name="csrf_token" value="<?php echo itemEscape($csrfToken); ?>" /><input type="hidden" name="item_id" value="<?php echo (int) $id; ?>" /><input type="hidden" name="image_id" value="<?php echo (int) $image['id']; ?>" />
+<p><?php if ($imageIndex > 0) { ?><button type="submit" name="direction" value="up">Move up</button><?php } ?>
+<?php if ($imageIndex < count($images) - 1) { ?><button type="submit" name="direction" value="down">Move down</button><?php } ?></p></form>
+<?php } ?>
 <form action="item-image-replace.php" method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf_token" value="<?php echo itemEscape($csrfToken); ?>" /><input type="hidden" name="item_id" value="<?php echo (int) $id; ?>" /><input type="hidden" name="image_id" value="<?php echo (int) $image['id']; ?>" />
 <p><label for="replace_<?php echo (int) $image['id']; ?>">Replacement JPEG</label> <input type="file" name="image" id="replace_<?php echo (int) $image['id']; ?>" /> <input type="submit" value="Replace image" /></p></form>

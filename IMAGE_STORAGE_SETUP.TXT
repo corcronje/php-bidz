@@ -51,3 +51,33 @@ including array parameters, receive HTTP 400 Bad Request. The filter uses
 metadata only: an attached record counts even if its file is unavailable.
 It does not check private storage, expose image paths or URLs, or change public
 auction queries or image delivery rules.
+
+Administrators can change photo order under Existing images on the equipment
+edit page. Move up and Move down move that JPEG one place in auction display
+order. Move the desired lead photo to the top to change the first photo shown
+in auctions without uploading a replacement. Each move is saved immediately;
+it does not save unsaved item fields or selected uploads. Save those separately
+before moving photos. The first image has no Move up button and the last has
+no Move down button; an item with fewer than two images has no move controls.
+
+The administrator-only item-image-move.php endpoint requires POST and a valid
+CSRF token, item_id, image_id and direction (up or down). It verifies that the
+image belongs to the item. Ordering changes run in a database transaction,
+locking the item first and then its images in display_order, id order. All
+existing item/image mutations lock the item first, so moves serialize with
+uploads, replacements and deletions. A write failure rolls back the move.
+A stale item/image reference returns 404; an invalid direction returns 400.
+A stale request that tries to move beyond an edge safely does nothing.
+
+Moves use the current database order, not a position supplied by the browser.
+Adjacent photos exchange places and positions are resequenced to handle gaps
+left by deletion or tied legacy positions. Only display_order is updated:
+image IDs, filenames, MIME types, sizes, dimensions, timestamps and private
+files are unchanged. Moves do not access private storage or expose its paths.
+Replacement keeps an image's current position; deletion still removes the
+selected image and its file. Public image access rules are unchanged.
+
+Focused PHPUnit 3 cases are in tests/ItemImageOrderTest.php (adjacent moves,
+gaps/ties, edges, ownership, invalid directions and rollback) and
+tests/ItemManagerTest.php (POST/CSRF form fields and available move buttons).
+No schema change, JavaScript or additional dependency is required.
