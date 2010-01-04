@@ -44,7 +44,7 @@ class AuctionReport
 
     public function summary()
     {
-        return $this->query("SELECT COUNT(*) AS listed_count, COALESCE(SUM(ai.reserve_cents), 0) AS stock_cents, COALESCE(SUM(CASE WHEN ai.status = 'sold' THEN 1 ELSE 0 END), 0) AS sold_count, COALESCE(SUM(CASE WHEN ai.status = 'sold' THEN b.amount_cents ELSE 0 END), 0) AS sale_cents, COALESCE(SUM(CASE WHEN ai.status = 'sold' AND b.id IS NULL THEN 1 ELSE 0 END), 0) AS missing_accepted_count FROM auction_items ai LEFT JOIN bids b ON b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id WHERE ai.status <> 'withdrawn'" . $this->scope(' AND'), $this->scopeParameters())->fetch(PDO::FETCH_ASSOC);
+        return $this->query("SELECT COUNT(*) AS listed_count, COALESCE(SUM(ai.reserve_cents), 0) AS stock_cents, COALESCE(SUM(CASE WHEN ai.status = 'sold' THEN 1 ELSE 0 END), 0) AS sold_count, COALESCE(SUM(CASE WHEN ai.status = 'sold' THEN b.amount_cents ELSE 0 END), 0) AS sale_cents, COALESCE(SUM(CASE WHEN ai.status = 'unsold' THEN 1 ELSE 0 END), 0) AS unsold_count, COALESCE(SUM(CASE WHEN ai.status = 'unsold' THEN ai.reserve_cents ELSE 0 END), 0) AS unsold_stock_cents, COALESCE(SUM(CASE WHEN ai.status = 'sold' AND b.id IS NULL THEN 1 ELSE 0 END), 0) AS missing_accepted_count FROM auction_items ai LEFT JOIN bids b ON b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id WHERE ai.status <> 'withdrawn'" . $this->scope(' AND'), $this->scopeParameters())->fetch(PDO::FETCH_ASSOC);
     }
 
     public function topSales()
