@@ -41,6 +41,8 @@ The administrator auction report can cover all auctions or a selected auction.
 Its printout shows the selected auction title and ID, or All auctions, because
 the on-screen scope selector is hidden when printing. If the selected auction
 is no longer in the list, the printout identifies it by ID.
+The summary separately counts items marked unsold and totals their reserves;
+pending and active items are not classified as unsold.
 
 All database timestamps are UTC. Start inputs and displays use PHP's configured
 default timezone. The site administrator must set date.timezone in php.ini to

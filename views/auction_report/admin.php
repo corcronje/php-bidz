@@ -28,6 +28,8 @@ if ($selectedAuction !== null && $selectedAuction !== '') {
 <li>Stock value (reserves): <?php echo auction_h(AuctionReport::formatCents($summary['stock_cents'])); ?></li>
 <li>Items sold: <?php echo auction_h($summary['sold_count']); ?></li>
 <li>Total accepted sale value: <?php echo auction_h(AuctionReport::formatCents($summary['sale_cents'])); ?></li>
+<li>Items marked unsold: <?php echo auction_h($summary['unsold_count']); ?></li>
+<li>Unsold stock value (reserves): <?php echo auction_h(AuctionReport::formatCents($summary['unsold_stock_cents'])); ?></li>
 <?php $valueRatio = AuctionReport::percentage($summary['sale_cents'], $summary['stock_cents']); ?>
 <li>Sale-value-to-stock-value ratio (accepted sale value / stock value): <?php echo $valueRatio === null ? 'Undefined (stock value is zero)' : auction_h($valueRatio) . '%'; ?></li>
 <?php $soldRatio = AuctionReport::percentage($summary['sold_count'], $summary['listed_count']); ?>

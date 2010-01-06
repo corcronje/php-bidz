@@ -101,9 +101,11 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         }
     }
 
-    function renderScopeReport($selectedAuction, $auctions)
+    function renderScopeReport($selectedAuction, $auctions, $summary = null)
     {
-        $summary = array('listed_count' => '0', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'missing_accepted_count' => '0');
+        if ($summary === null) {
+            $summary = array('listed_count' => '0', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'unsold_count' => '0', 'unsold_stock_cents' => '0', 'missing_accepted_count' => '0');
+        }
         $topSales = array();
         $highestBids = array();
         $bidHistory = array();
@@ -136,11 +138,19 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $this->assertTrue(strpos($html, '<p class="print-only">Auction scope: Auction #2</p>') !== false);
     }
 
+    function testReportDisplaysUnsoldCountAndReserveValue()
+    {
+        $summary = array('listed_count' => '2', 'stock_cents' => '25000', 'sold_count' => '1', 'sale_cents' => '20000', 'unsold_count' => '1', 'unsold_stock_cents' => '12500', 'missing_accepted_count' => '0');
+        $html = $this->renderScopeReport(null, array(), $summary);
+        $this->assertTrue(strpos($html, 'Items marked unsold: 1') !== false);
+        $this->assertTrue(strpos($html, 'Unsold stock value (reserves): R 125.00') !== false);
+    }
+
     function testReportEscapesPrivateHistoryAndLabelsUndefinedRatio()
     {
         $auctions = array(array('id' => '2', 'title' => '<Selected>'), array('id' => '3', 'title' => 'Other'));
         $selectedAuction = '2';
-        $summary = array('listed_count' => '1', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'missing_accepted_count' => '0');
+        $summary = array('listed_count' => '1', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'unsold_count' => '0', 'unsold_stock_cents' => '0', 'missing_accepted_count' => '0');
         $topSales = array();
         $highestBids = array(array('id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'bid_id' => null));
         $bidHistory = array(array('bid_id' => '2', 'item_id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'first_name' => '<Alice>', 'last_name' => 'Smith', 'bidder_id' => '3', 'email' => 'a@example.com', 'amount_cents' => '100', 'placed_at' => '2008-01-01 00:00:00'));
