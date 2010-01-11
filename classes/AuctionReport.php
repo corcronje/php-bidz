@@ -49,7 +49,7 @@ class AuctionReport
 
     public function topSales()
     {
-        return $this->query("SELECT ai.id, a.title AS auction_title, l.lot_number, e.title AS item_title, b.amount_cents FROM auction_items ai JOIN bids b ON b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id WHERE ai.status = 'sold'" . $this->scope(' AND') . ' ORDER BY b.amount_cents DESC, ai.id ASC LIMIT 10', $this->scopeParameters())->fetchAll(PDO::FETCH_ASSOC);
+        return $this->query("SELECT ai.id, a.title AS auction_title, l.lot_number, e.title AS item_title, ai.reserve_cents, CASE WHEN ai.reserve_cents IS NULL THEN 'No reserve' WHEN b.amount_cents < ai.reserve_cents THEN 'Below reserve' ELSE 'Reserve met' END AS reserve_result, b.amount_cents FROM auction_items ai JOIN bids b ON b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id WHERE ai.status = 'sold'" . $this->scope(' AND') . ' ORDER BY b.amount_cents DESC, ai.id ASC LIMIT 10', $this->scopeParameters())->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function highestBids()

@@ -44,6 +44,8 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $this->assertTrue(strpos($db->sql, "WHERE ai.status = 'sold'") !== false);
         $this->assertTrue(strpos($db->sql, 'b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id') !== false);
         $this->assertTrue(strpos($db->sql, 'ORDER BY b.amount_cents DESC, ai.id ASC LIMIT 10') !== false);
+        $this->assertTrue(strpos($db->sql, 'ai.reserve_cents') !== false);
+        $this->assertTrue(strpos($db->sql, "'Below reserve'") !== false);
     }
 
     function testHistoricalQueriesIncludeWithdrawnAndBidlessItems()
