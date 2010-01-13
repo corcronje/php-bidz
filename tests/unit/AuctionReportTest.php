@@ -103,12 +103,12 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         }
     }
 
-    function renderScopeReport($selectedAuction, $auctions, $summary = null)
+    function renderScopeReport($selectedAuction, $auctions, $summary = null, $topSales = null)
     {
         if ($summary === null) {
             $summary = array('listed_count' => '0', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'unsold_count' => '0', 'unsold_stock_cents' => '0', 'missing_accepted_count' => '0');
         }
-        $topSales = array();
+        if ($topSales === null) { $topSales = array(); }
         $highestBids = array();
         $bidHistory = array();
         ob_start();
@@ -146,6 +146,21 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $html = $this->renderScopeReport(null, array(), $summary);
         $this->assertTrue(strpos($html, 'Items marked unsold: 1') !== false);
         $this->assertTrue(strpos($html, 'Unsold stock value (reserves): R 125.00') !== false);
+    }
+
+    function testTopSalesShowPrivateReserveOutcome()
+    {
+        $sales = array(
+            array('id' => '1', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Loader', 'amount_cents' => '10000', 'reserve_cents' => '12500', 'reserve_result' => 'Below reserve'),
+            array('id' => '2', 'auction_title' => 'Auction', 'lot_number' => '2', 'item_title' => 'Tractor', 'amount_cents' => '20000', 'reserve_cents' => '15000', 'reserve_result' => 'Reserve met'),
+            array('id' => '3', 'auction_title' => 'Auction', 'lot_number' => '3', 'item_title' => 'Grader', 'amount_cents' => '5000', 'reserve_cents' => null, 'reserve_result' => 'No reserve')
+        );
+        $html = $this->renderScopeReport(null, array(), null, $sales);
+        $this->assertTrue(strpos($html, 'Below reserve') !== false);
+        $this->assertTrue(strpos($html, 'Reserve met') !== false);
+        $this->assertTrue(strpos($html, 'No reserve') !== false);
+        $this->assertTrue(strpos($html, '<td>None</td>') !== false);
+        $this->assertTrue(strpos($html, 'R 125.00') !== false);
     }
 
     function testReportEscapesPrivateHistoryAndLabelsUndefinedRatio()
