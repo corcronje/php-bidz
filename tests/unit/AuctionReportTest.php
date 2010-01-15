@@ -38,10 +38,14 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $this->assertTrue(strpos($db->sql, "ai.status <> 'withdrawn'") !== false);
         $this->assertTrue(strpos($db->sql, 'b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id') !== false);
         $this->assertTrue(strpos($db->sql, 'SUM(ai.reserve_cents)') !== false);
+        $this->assertTrue(strpos($db->sql, "ai.status = 'unsold'") !== false);
+        $this->assertTrue(strpos($db->sql, 'AS unsold_stock_cents') !== false);
         $report->topSales();
         $this->assertTrue(strpos($db->sql, "WHERE ai.status = 'sold'") !== false);
         $this->assertTrue(strpos($db->sql, 'b.id = ai.accepted_bid_id AND b.auction_item_id = ai.id') !== false);
         $this->assertTrue(strpos($db->sql, 'ORDER BY b.amount_cents DESC, ai.id ASC LIMIT 10') !== false);
+        $this->assertTrue(strpos($db->sql, 'ai.reserve_cents') !== false);
+        $this->assertTrue(strpos($db->sql, "'Below reserve'") !== false);
     }
 
     function testHistoricalQueriesIncludeWithdrawnAndBidlessItems()
@@ -99,10 +103,12 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         }
     }
 
-    function renderScopeReport($selectedAuction, $auctions)
+    function renderScopeReport($selectedAuction, $auctions, $summary = null, $topSales = null)
     {
-        $summary = array('listed_count' => '0', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'missing_accepted_count' => '0');
-        $topSales = array();
+        if ($summary === null) {
+            $summary = array('listed_count' => '0', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'unsold_count' => '0', 'unsold_stock_cents' => '0', 'missing_accepted_count' => '0');
+        }
+        if ($topSales === null) { $topSales = array(); }
         $highestBids = array();
         $bidHistory = array();
         ob_start();
@@ -134,11 +140,34 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $this->assertTrue(strpos($html, '<p class="print-only">Auction scope: Auction #2</p>') !== false);
     }
 
+    function testReportDisplaysUnsoldCountAndReserveValue()
+    {
+        $summary = array('listed_count' => '2', 'stock_cents' => '25000', 'sold_count' => '1', 'sale_cents' => '20000', 'unsold_count' => '1', 'unsold_stock_cents' => '12500', 'missing_accepted_count' => '0');
+        $html = $this->renderScopeReport(null, array(), $summary);
+        $this->assertTrue(strpos($html, 'Items marked unsold: 1') !== false);
+        $this->assertTrue(strpos($html, 'Unsold stock value (reserves): R 125.00') !== false);
+    }
+
+    function testTopSalesShowPrivateReserveOutcome()
+    {
+        $sales = array(
+            array('id' => '1', 'auction_title' => 'Auction', 'lot_number' => '1', 'item_title' => 'Loader', 'amount_cents' => '10000', 'reserve_cents' => '12500', 'reserve_result' => 'Below reserve'),
+            array('id' => '2', 'auction_title' => 'Auction', 'lot_number' => '2', 'item_title' => 'Tractor', 'amount_cents' => '20000', 'reserve_cents' => '15000', 'reserve_result' => 'Reserve met'),
+            array('id' => '3', 'auction_title' => 'Auction', 'lot_number' => '3', 'item_title' => 'Grader', 'amount_cents' => '5000', 'reserve_cents' => null, 'reserve_result' => 'No reserve')
+        );
+        $html = $this->renderScopeReport(null, array(), null, $sales);
+        $this->assertTrue(strpos($html, 'Below reserve') !== false);
+        $this->assertTrue(strpos($html, 'Reserve met') !== false);
+        $this->assertTrue(strpos($html, 'No reserve') !== false);
+        $this->assertTrue(strpos($html, '<td>None</td>') !== false);
+        $this->assertTrue(strpos($html, 'R 125.00') !== false);
+    }
+
     function testReportEscapesPrivateHistoryAndLabelsUndefinedRatio()
     {
         $auctions = array(array('id' => '2', 'title' => '<Selected>'), array('id' => '3', 'title' => 'Other'));
         $selectedAuction = '2';
-        $summary = array('listed_count' => '1', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'missing_accepted_count' => '0');
+        $summary = array('listed_count' => '1', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'unsold_count' => '0', 'unsold_stock_cents' => '0', 'missing_accepted_count' => '0');
         $topSales = array();
         $highestBids = array(array('id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'bid_id' => null));
         $bidHistory = array(array('bid_id' => '2', 'item_id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'first_name' => '<Alice>', 'last_name' => 'Smith', 'bidder_id' => '3', 'email' => 'a@example.com', 'amount_cents' => '100', 'placed_at' => '2008-01-01 00:00:00'));

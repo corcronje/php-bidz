@@ -28,6 +28,8 @@ if ($selectedAuction !== null && $selectedAuction !== '') {
 <li>Stock value (reserves): <?php echo auction_h(AuctionReport::formatCents($summary['stock_cents'])); ?></li>
 <li>Items sold: <?php echo auction_h($summary['sold_count']); ?></li>
 <li>Total accepted sale value: <?php echo auction_h(AuctionReport::formatCents($summary['sale_cents'])); ?></li>
+<li>Items marked unsold: <?php echo auction_h($summary['unsold_count']); ?></li>
+<li>Unsold stock value (reserves): <?php echo auction_h(AuctionReport::formatCents($summary['unsold_stock_cents'])); ?></li>
 <?php $valueRatio = AuctionReport::percentage($summary['sale_cents'], $summary['stock_cents']); ?>
 <li>Sale-value-to-stock-value ratio (accepted sale value / stock value): <?php echo $valueRatio === null ? 'Undefined (stock value is zero)' : auction_h($valueRatio) . '%'; ?></li>
 <?php $soldRatio = AuctionReport::percentage($summary['sold_count'], $summary['listed_count']); ?>
@@ -37,8 +39,8 @@ if ($selectedAuction !== null && $selectedAuction !== '') {
 <h3>Ten highest-performing sold items</h3>
 <p>Ranked by accepted sale amount descending; equal amounts are ordered by ascending auction item ID.</p>
 <?php if (!count($topSales)) { ?><p>No accepted sales.</p><?php } else { ?>
-<table><tr><th>Auction item ID</th><th>Auction / lot / item</th><th>Accepted sale value</th></tr>
-<?php foreach ($topSales as $entry) { ?><tr><td><?php echo auction_h($entry['id']); ?></td><td><?php echo auction_h($entry['auction_title'] . ' / ' . $entry['lot_number'] . ' / ' . $entry['item_title']); ?></td><td><?php echo auction_h(AuctionReport::formatCents($entry['amount_cents'])); ?></td></tr><?php } ?></table><?php } ?>
+<table><tr><th>Auction item ID</th><th>Auction / lot / item</th><th>Accepted sale value</th><th>Reserve</th><th>Reserve result</th></tr>
+<?php foreach ($topSales as $entry) { ?><tr><td><?php echo auction_h($entry['id']); ?></td><td><?php echo auction_h($entry['auction_title'] . ' / ' . $entry['lot_number'] . ' / ' . $entry['item_title']); ?></td><td><?php echo auction_h(AuctionReport::formatCents($entry['amount_cents'])); ?></td><td><?php echo $entry['reserve_cents'] === null ? 'None' : auction_h(AuctionReport::formatCents($entry['reserve_cents'])); ?></td><td><?php echo auction_h($entry['reserve_result']); ?></td></tr><?php } ?></table><?php } ?>
 <h3>Highest bid per item</h3>
 <p>All item statuses are included. Equal highest bids are ordered by ascending bid ID; items without bids are shown.</p>
 <?php if (!count($highestBids)) { ?><p>No auction items.</p><?php } else { ?>
