@@ -48,6 +48,19 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $this->assertTrue(strpos($db->sql, "'Below reserve'") !== false);
     }
 
+    function testAuctionTotalsIncludeEmptyAuctionsAndExcludeWithdrawnItems()
+    {
+        $db = new AuctionReportTestDatabase();
+        $report = new AuctionReport($db);
+        $report->auctionTotals();
+        $this->assertTrue(strpos($db->sql, 'FROM auctions a LEFT JOIN auction_items ai') !== false);
+        $this->assertTrue(strpos($db->sql, 'COUNT(ai.id) AS listed_count') !== false);
+        $this->assertTrue(strpos($db->sql, "ai.status <> 'withdrawn'") !== false);
+        $this->assertTrue(strpos($db->sql, "ai.status = 'unsold'") !== false);
+        $this->assertTrue(strpos($db->sql, 'GROUP BY a.id, a.title') !== false);
+        $this->assertTrue(strpos($db->sql, 'ORDER BY a.starts_at DESC, a.id DESC') !== false);
+    }
+
     function testHistoricalQueriesIncludeWithdrawnAndBidlessItems()
     {
         $db = new AuctionReportTestDatabase();
