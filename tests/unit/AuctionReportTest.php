@@ -116,12 +116,13 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         }
     }
 
-    function renderScopeReport($selectedAuction, $auctions, $summary = null, $topSales = null)
+    function renderScopeReport($selectedAuction, $auctions, $summary = null, $topSales = null, $auctionTotals = null)
     {
         if ($summary === null) {
             $summary = array('listed_count' => '0', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'unsold_count' => '0', 'unsold_stock_cents' => '0', 'missing_accepted_count' => '0');
         }
         if ($topSales === null) { $topSales = array(); }
+        if ($auctionTotals === null) { $auctionTotals = array(); }
         $highestBids = array();
         $bidHistory = array();
         ob_start();
@@ -176,6 +177,17 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $this->assertTrue(strpos($html, 'R 125.00') !== false);
     }
 
+    function testAuctionTotalsAppearOnlyForAllAuctionsAndEscapeTitles()
+    {
+        $totals = array(array('id' => '4', 'title' => '<Farm & Plant>', 'listed_count' => '0', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'unsold_count' => '0', 'unsold_stock_cents' => '0'));
+        $allAuctions = $this->renderScopeReport(null, array(), null, null, $totals);
+        $this->assertTrue(strpos($allAuctions, 'Totals by auction') !== false);
+        $this->assertTrue(strpos($allAuctions, '&lt;Farm &amp; Plant&gt; (#4)') !== false);
+        $this->assertTrue(strpos($allAuctions, 'R 0.00') !== false);
+        $selectedAuction = $this->renderScopeReport('4', array(), null, null, $totals);
+        $this->assertTrue(strpos($selectedAuction, 'Totals by auction') === false);
+    }
+
     function testReportEscapesPrivateHistoryAndLabelsUndefinedRatio()
     {
         $auctions = array(array('id' => '2', 'title' => '<Selected>'), array('id' => '3', 'title' => 'Other'));
@@ -184,6 +196,7 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $topSales = array();
         $highestBids = array(array('id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'bid_id' => null));
         $bidHistory = array(array('bid_id' => '2', 'item_id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'first_name' => '<Alice>', 'last_name' => 'Smith', 'bidder_id' => '3', 'email' => 'a@example.com', 'amount_cents' => '100', 'placed_at' => '2008-01-01 00:00:00'));
+        $auctionTotals = array();
         ob_start();
         require dirname(__FILE__) . '/../../views/auction_report/admin.php';
         $html = ob_get_clean();
