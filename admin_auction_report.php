@@ -16,6 +16,7 @@ try {
     }
     $auctions = $report->auctions();
     $summary = $report->summary();
+    $auctionTotals = ($selectedAuction === null || $selectedAuction === '') ? $report->auctionTotals() : array();
     $topSales = $report->topSales();
     $highestBids = $report->highestBids();
     $bidHistory = $report->bidHistory();

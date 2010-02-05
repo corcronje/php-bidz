@@ -36,6 +36,12 @@ if ($selectedAuction !== null && $selectedAuction !== '') {
 <li>Percentage of listed items sold (item count): <?php echo $soldRatio === null ? 'Undefined (no listed items)' : auction_h($soldRatio) . '%'; ?></li>
 </ul>
 <?php if ($summary['missing_accepted_count'] != '0') { ?><p>Warning: <?php echo auction_h($summary['missing_accepted_count']); ?> sold item(s) have no accepted bid and are excluded from sale value and top sales.</p><?php } ?>
+<?php if ($selectedAuction === null || $selectedAuction === '') { ?>
+<h3>Totals by auction</h3>
+<?php if (!count($auctionTotals)) { ?><p>No auctions.</p><?php } else { ?>
+<table><tr><th>Auction</th><th>Listed items</th><th>Stock value</th><th>Items sold</th><th>Accepted sale value</th><th>Items unsold</th><th>Unsold stock value</th></tr>
+<?php foreach ($auctionTotals as $entry) { ?><tr><td><?php echo auction_h($entry['title'] . ' (#' . $entry['id'] . ')'); ?></td><td><?php echo auction_h($entry['listed_count']); ?></td><td><?php echo auction_h(AuctionReport::formatCents($entry['stock_cents'])); ?></td><td><?php echo auction_h($entry['sold_count']); ?></td><td><?php echo auction_h(AuctionReport::formatCents($entry['sale_cents'])); ?></td><td><?php echo auction_h($entry['unsold_count']); ?></td><td><?php echo auction_h(AuctionReport::formatCents($entry['unsold_stock_cents'])); ?></td></tr><?php } ?></table><?php } ?>
+<?php } ?>
 <h3>Ten highest-performing sold items</h3>
 <p>Ranked by accepted sale amount descending; equal amounts are ordered by ascending auction item ID.</p>
 <?php if (!count($topSales)) { ?><p>No accepted sales.</p><?php } else { ?>
