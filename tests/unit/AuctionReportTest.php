@@ -68,6 +68,8 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $report->highestBids();
         $this->assertTrue(strpos($db->sql, 'LEFT JOIN bids b') !== false);
         $this->assertTrue(strpos($db->sql, 'ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1') !== false);
+        $this->assertTrue(strpos($db->sql, 'ai.reserve_cents') !== false);
+        $this->assertTrue(strpos($db->sql, "'Below reserve'") !== false);
         $this->assertTrue(strpos($db->sql, "status <> 'withdrawn'") === false);
         $report->bidHistory();
         $this->assertTrue(strpos($db->sql, 'FROM bids b JOIN auction_items ai') !== false);

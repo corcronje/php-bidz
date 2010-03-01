@@ -59,7 +59,7 @@ class AuctionReport
 
     public function highestBids()
     {
-        return $this->query('SELECT ai.id, ai.status, a.title AS auction_title, l.lot_number, e.title AS item_title, b.id AS bid_id, b.amount_cents, b.bidder_id, b.placed_at FROM auction_items ai JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id LEFT JOIN bids b ON b.id = (SELECT b2.id FROM bids b2 WHERE b2.auction_item_id = ai.id ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1)' . $this->scope(' WHERE') . ' ORDER BY ai.id ASC', $this->scopeParameters())->fetchAll(PDO::FETCH_ASSOC);
+        return $this->query("SELECT ai.id, ai.status, a.title AS auction_title, l.lot_number, e.title AS item_title, ai.reserve_cents, b.id AS bid_id, b.amount_cents, b.bidder_id, b.placed_at, CASE WHEN b.id IS NULL THEN 'No bids' WHEN ai.reserve_cents IS NULL THEN 'No reserve' WHEN b.amount_cents < ai.reserve_cents THEN 'Below reserve' ELSE 'Reserve met' END AS reserve_result FROM auction_items ai JOIN auctions a ON a.id = ai.auction_id JOIN lots l ON l.id = ai.lot_id JOIN equipment_items e ON e.id = ai.equipment_item_id LEFT JOIN bids b ON b.id = (SELECT b2.id FROM bids b2 WHERE b2.auction_item_id = ai.id ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1)" . $this->scope(' WHERE') . ' ORDER BY ai.id ASC', $this->scopeParameters())->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function bidHistory()
