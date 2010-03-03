@@ -50,8 +50,8 @@ if ($selectedAuction !== null && $selectedAuction !== '') {
 <h3>Highest bid per item</h3>
 <p>All item statuses are included. Equal highest bids are ordered by ascending bid ID; items without bids are shown.</p>
 <?php if (!count($highestBids)) { ?><p>No auction items.</p><?php } else { ?>
-<table><tr><th>Auction item ID</th><th>Auction / lot / item</th><th>Status</th><th>Highest bid</th><th>Bidder ID</th><th>Time (UTC)</th></tr>
-<?php foreach ($highestBids as $entry) { ?><tr><td><?php echo auction_h($entry['id']); ?></td><td><?php echo auction_h($entry['auction_title'] . ' / ' . $entry['lot_number'] . ' / ' . $entry['item_title']); ?></td><td><?php echo auction_h($entry['status']); ?></td><td><?php echo $entry['bid_id'] === null ? 'No bids' : auction_h(AuctionReport::formatCents($entry['amount_cents'])); ?></td><td><?php echo $entry['bid_id'] === null ? '-' : auction_h($entry['bidder_id']); ?></td><td><?php echo $entry['bid_id'] === null ? '-' : auction_h($entry['placed_at']); ?></td></tr><?php } ?></table><?php } ?>
+<table><tr><th>Auction item ID</th><th>Auction / lot / item</th><th>Status</th><th>Highest bid</th><th>Reserve</th><th>Reserve result</th><th>Bidder ID</th><th>Time (UTC)</th></tr>
+<?php foreach ($highestBids as $entry) { ?><tr><td><?php echo auction_h($entry['id']); ?></td><td><?php echo auction_h($entry['auction_title'] . ' / ' . $entry['lot_number'] . ' / ' . $entry['item_title']); ?></td><td><?php echo auction_h($entry['status']); ?></td><td><?php echo $entry['bid_id'] === null ? 'No bids' : auction_h(AuctionReport::formatCents($entry['amount_cents'])); ?></td><td><?php echo $entry['reserve_cents'] === null ? 'None' : auction_h(AuctionReport::formatCents($entry['reserve_cents'])); ?></td><td><?php echo auction_h($entry['reserve_result']); ?></td><td><?php echo $entry['bid_id'] === null ? '-' : auction_h($entry['bidder_id']); ?></td><td><?php echo $entry['bid_id'] === null ? '-' : auction_h($entry['placed_at']); ?></td></tr><?php } ?></table><?php } ?>
 <h3>Detailed bid history</h3>
 <p>All item statuses are included; times are UTC.</p>
 <?php if (!count($bidHistory)) { ?><p>No bids have been placed.</p><?php } else { ?>
