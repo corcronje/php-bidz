@@ -49,6 +49,8 @@ When the report covers all auctions, it also compares listed stock, accepted
 sales and unsold reserve value for each auction, including auctions without
 items. Rows are ordered by scheduled start, newest first. Selecting one auction
 hides the comparison table and shows that auction's summary instead.
+The highest-bid table shows the reserve result for every item, including
+unsold items, so a bid below reserve remains visible for an explicit decision.
 
 All database timestamps are UTC. Start inputs and displays use PHP's configured
 default timezone. The site administrator must set date.timezone in php.ini to
