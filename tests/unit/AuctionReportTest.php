@@ -68,6 +68,8 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $report->highestBids();
         $this->assertTrue(strpos($db->sql, 'LEFT JOIN bids b') !== false);
         $this->assertTrue(strpos($db->sql, 'ORDER BY b2.amount_cents DESC, b2.id ASC LIMIT 1') !== false);
+        $this->assertTrue(strpos($db->sql, 'ai.reserve_cents') !== false);
+        $this->assertTrue(strpos($db->sql, "'Below reserve'") !== false);
         $this->assertTrue(strpos($db->sql, "status <> 'withdrawn'") === false);
         $report->bidHistory();
         $this->assertTrue(strpos($db->sql, 'FROM bids b JOIN auction_items ai') !== false);
@@ -194,7 +196,10 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $selectedAuction = '2';
         $summary = array('listed_count' => '1', 'stock_cents' => '0', 'sold_count' => '0', 'sale_cents' => '0', 'unsold_count' => '0', 'unsold_stock_cents' => '0', 'missing_accepted_count' => '0');
         $topSales = array();
-        $highestBids = array(array('id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'bid_id' => null));
+        $highestBids = array(
+            array('id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'bid_id' => null, 'reserve_cents' => null, 'reserve_result' => 'No bids'),
+            array('id' => '2', 'auction_title' => 'Other', 'lot_number' => '2', 'item_title' => 'Tractor', 'status' => 'unsold', 'bid_id' => '9', 'amount_cents' => '10000', 'reserve_cents' => '12500', 'reserve_result' => 'Below reserve', 'bidder_id' => '4', 'placed_at' => '2010-03-01 10:00:00')
+        );
         $bidHistory = array(array('bid_id' => '2', 'item_id' => '1', 'auction_title' => '<script>', 'lot_number' => '1', 'item_title' => 'Item', 'status' => 'withdrawn', 'first_name' => '<Alice>', 'last_name' => 'Smith', 'bidder_id' => '3', 'email' => 'a@example.com', 'amount_cents' => '100', 'placed_at' => '2008-01-01 00:00:00'));
         $auctionTotals = array();
         ob_start();
@@ -202,6 +207,7 @@ class AuctionReportTest extends PHPUnit_Framework_TestCase
         $html = ob_get_clean();
         $this->assertTrue(strpos($html, 'Undefined (stock value is zero)') !== false);
         $this->assertTrue(strpos($html, 'No bids') !== false);
+        $this->assertTrue(strpos($html, 'Below reserve') !== false);
         $this->assertTrue(strpos($html, '&lt;script&gt;') !== false);
         $this->assertTrue(strpos($html, '&lt;Alice&gt;') !== false);
         $this->assertTrue(strpos($html, '<script>') === false);
