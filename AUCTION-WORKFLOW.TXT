@@ -51,6 +51,11 @@ items. Rows are ordered by scheduled start, newest first. Selecting one auction
 hides the comparison table and shows that auction's summary instead.
 The highest-bid table shows the reserve result for every item, including
 unsold items, so a bid below reserve remains visible for an explicit decision.
+The sale-value-to-stock-value ratio is accepted sale value divided by the sum
+of listed reserves, rounded to two decimal places. It is not the percentage
+of items sold; when stock value is zero the ratio is reported as undefined.
+Equal accepted sale values in the top-ten table are ordered by ascending
+auction item ID; equal highest bids use ascending bid ID.
 
 All database timestamps are UTC. Start inputs and displays use PHP's configured
 default timezone. The site administrator must set date.timezone in php.ini to
