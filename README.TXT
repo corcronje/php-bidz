@@ -13,6 +13,18 @@ May 2008 through November 2009, with the initial target being an end-to-end
 auction workflow for the May 2008 sale season. Reporting updates are planned
 for January through March 2010.
 
+Public sharing and use
+----------------------
+
+This repository is shared publicly as-is. It has been reviewed with AI
+assistance to help identify and remove confidential information, but that
+review is not a guarantee that none remains. Do not add credentials or real
+personal data.
+
+Bidz is a defunct, obsolete codebase provided for historical reference only.
+Do not deploy the application or make a running instance accessible from the
+public internet. Do not use it to store confidential information.
+
 Keyboard navigation
 -------------------
 
